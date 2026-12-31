@@ -218,7 +218,7 @@ Diagrams: [how a batch is shared, and what a task does with each case](diagrams/
 |---|---|---|---|
 | **Renewal night** | Every contract due tonight, up to 4,000 | 23:00 | 01:55, the last moment to send |
 | **Renewal batch** | The next 100 approved contracts, in memory | Once per pass | When its 4 tasks have finished |
-| **Renewal task** | Takes contracts from the batch, one at a time | With the batch | When there are none left, at 01:55, or after a 429 |
+| **Renewal task** | Takes contracts from the batch, one at a time | With the batch | When there are none left, or at 01:55 |
 
 This is a batch in the simulation. Each character is half a second and each number a contract. The dots are a POST that gets no answer: only that task waits.
 
@@ -230,7 +230,9 @@ task 3    |3  |6  |9  |12 |15 |18 |21...........................................
 task 4     |4  |7  |10 |13 |16 |19 |22 |24 |26 |28 |30 |32 |34 |36 |38 |41 |44 |47 |50 |53 |56 |60 |64 |68 |72 |76 |80 |84 |88 |92 |96 |100   32 contracts
 ```
 
-**After a 429, only that contract waits a minute.** The other tasks finish the one they have and nobody starts another. The next pass begins at once with other contracts. The minute is a choice: the limit is used up, so asking again a second later would probably get another 429, and ten minutes could cost the retry at the end of the night. If the Platform said how long to wait, we would use that.
+**After a 429, only that contract waits a minute.** The rest of the batch goes on, at the same 2 calls per second. The minute is a choice: a second later would probably get another 429, and ten minutes could cost the retry at the end of the night. If the gateway said how long to wait, we would use that.
+
+At first a 429 stopped the whole batch, but the next pass began at once with other contracts, so it gave the gateway no rest. In a simulated peak night where 10% of the POSTs get a 429, stopping it gets as many of them, and the last POST leaves at 00:18 instead of 23:55. With a reserved share there should be hardly any. If there were many, the answer would be to [lower the rate](ALTERNATIVES.md#without-a-guarantee-adapt-the-rate).
 
 ### Why it doesn't look before sending
 

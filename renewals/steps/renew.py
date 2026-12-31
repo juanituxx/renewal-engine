@@ -59,10 +59,7 @@ async def _renewal_task(
         await platform.wait_turn()
         if not renewal_case.can_be_sent(clock.now()):
             return  # it was 01:55 while we waited for our turn
-        try:
-            await _send(renewal_case, renewal_case_repository, platform)
-        except Throttled:
-            renewal_batch.clear()  # nobody starts another; the rest wait for a later pass
+        await _send(renewal_case, renewal_case_repository, platform)
 
 
 async def _send(
@@ -88,8 +85,6 @@ async def _send(
         renewal_case.mark_rejected()
     except Throttled:
         renewal_case.mark_throttled(retry_at=clock.now() + WAIT_AFTER_429)
-        renewal_case_repository.save(renewal_case)
-        raise
     else:
         renewal_case.mark_renewed(renewal_contract_id)
     renewal_case_repository.save(renewal_case)

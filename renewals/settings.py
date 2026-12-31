@@ -29,5 +29,5 @@ RENEWAL_TASKS = renewal_tasks_for(REQUESTS_PER_SECOND)  # 4
 ANSWER_TIMEOUT = timedelta(seconds=35)
 # A new contract can take a minute to appear in a GET. The other minute is margin.
 WAIT_BEFORE_CHECKING = timedelta(minutes=2)
-# After a 429 the limit is used up: asking again at once would probably get another one.
+# After a 429, only that contract waits. Sending it again at once would probably get another one.
 WAIT_AFTER_429 = timedelta(minutes=1)

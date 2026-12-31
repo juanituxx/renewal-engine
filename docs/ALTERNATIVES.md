@@ -182,7 +182,7 @@ If the other applications can use the whole limit, there is no right number to w
 | What happens | What the limiter does |
 |---|---|
 | The night starts | 2 calls per second, which is also the most it will ever use |
-| A 429 | Half the rate |
+| A 429 | Half the rate, but never less than 0.25 |
 | A minute without any 429 | 0.25 more, up to 2 |
 
 The half, the minute and the 0.25 are starting points, to be tuned with real traffic. The rest follows from the rate at each moment:
@@ -193,6 +193,7 @@ The half, the minute and the 0.25 are starting points, to be tuned with real tra
 | 1 | 50 | 4 |
 | 0.5 | 25 | 4 |
 
+- **There is a minimum.** Without it, several 429s in a row could leave Renew almost stopped.
 - **The batch is dynamic.** It is worked out again in every pass, so that it still lasts about 50 seconds.
 - **The tasks are not.** They stay at 4, worked out from the most we can use. With a lower rate some of them wait for their turn, and that costs nothing. With a single task, each timeout would stop everything.
 

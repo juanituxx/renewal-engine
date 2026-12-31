@@ -63,8 +63,9 @@ def test_429_created_nothing_so_it_is_sent_again_a_minute_later(night):
     renewal_case_id, *_ = night.add_cases(20)
     night.platform.fail_next_posts("C-1", Fault.THROTTLED)
 
-    night.run_until(2)
+    first_pass, *_ = night.run_until(2)
 
+    assert len(first_pass.calls) == 20  # the rest of the batch goes on
     outcomes = [attempt.outcome for attempt in night.renewal_case(renewal_case_id).send_attempts]
     assert outcomes == [SendOutcome.THROTTLED, SendOutcome.CREATED]
     first, second = night.posts_for("C-1")
