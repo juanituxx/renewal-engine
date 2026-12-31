@@ -32,7 +32,7 @@ It is the one that can hurt a customer. The same POST sent twice gives them two 
 
 ## How it works
 
-**It is a state machine saved in the database, that also works as a priority queue, with safe retries.** Renew sends the approved contracts and never repeats a POST with no answer. Resolve looks two minutes later, and puts the contract back in the queue only if nothing was created.
+**It is a state machine saved in the database that also works as a priority queue, with safe retries.** Renew sends the approved contracts and never repeats a POST with no answer. Resolve looks two minutes later, and puts the contract back in the queue only if nothing was created.
 
 ```mermaid
 flowchart LR
@@ -48,7 +48,7 @@ flowchart LR
   class S resolve
 ```
 
-One worker repeats the same pass. Of its eight steps three are built: Recover, Resolve and Renew, in that order. They only share the status of each case, so after a crash the worker reads it and goes on.
+One worker repeats the same pass. Of its eight steps, three are built: Recover, Resolve and Renew, in that order. They only share the status of each case, so after a crash the worker reads it and goes on.
 
 | Hour, in Madrid | What happens |
 |---|---|
@@ -80,7 +80,7 @@ One worker repeats the same pass. Of its eight steps three are built: Recover, R
 |---|---|
 | [DESIGN.md](DESIGN.md), also as [PDF](DESIGN.pdf) | The whole design in two pages: worker, steps, states, solution, failures, rollout and open questions |
 | [docs/DESIGN_DETAILS.md](docs/DESIGN_DETAILS.md) | Renew and Resolve in depth, and where each number comes from |
-| [docs/ALTERNATIVES.md](docs/ALTERNATIVES.md) | What would change if an assumption is false, the rate limit is shared in another way or the volume grows |
+| [docs/ALTERNATIVES.md](docs/ALTERNATIVES.md) | What changes if an assumption is false, the rate limit is shared in another way or the volume grows |
 | [docs/diagrams/](docs/diagrams) | The [worker](docs/diagrams/worker.md), the [states](docs/diagrams/states.md), the [queue](docs/diagrams/queue.md), the [day hour by hour](docs/diagrams/night.md), [Renew](docs/diagrams/renew.md), [Resolve](docs/diagrams/resolve.md), [an outage](docs/diagrams/outage.md), the [rate limit](docs/diagrams/rate_limit.md) and the [deployment](docs/diagrams/deployment.md) |
 | [docs/api/](docs/api) | The reference of the code: every public class and function, with its source and a search box |
 | [docs/test_report.html](docs/test_report.html) | The result of the last run of the tests |
@@ -100,13 +100,13 @@ Run them from the folder of the repository, with the environment active.
 | `pytest` | **Checks** that everything works, with 27 tests | A minute |
 | `python simulate.py --one-batch` | **Shows** one batch from the inside, and what happens to its timeouts | A second |
 | `python simulate.py` | **Shows** a peak night of 4,000 contracts, pass by pass | About 10 seconds |
-| `python simulate.py --compare` | **Shows** why the batches are of 100 and the tasks are 4 | A minute |
+| `python simulate.py --compare` | **Shows** why there are 4 tasks and batches of 100 | A minute |
 
 The simulation runs the real worker from 23:00 to 02:00. It never says if something is right or wrong: that is what the tests are for.
 
 ### `python simulate.py --one-batch`
 
-**A timeout only stops its own task, and Resolve treats the two kinds of timeout differently.** It draws the 4 tasks side by side, and then tells the life of three contracts. These are two of them:
+**A timeout only stops its own task, and Resolve treats the two kinds of timeout differently.** It draws the 4 tasks side by side, and then follows three contracts. These are two of them:
 
 ```
 C-2: timeout, but it was created
@@ -205,9 +205,9 @@ flowchart LR
 ```
 
 - **The fake Platform,** in [fake_platform.py](simulation/fake_platform.py). A class with the two calls that we need, GET and POST, and no HTTP. It does what the brief says: two POSTs create two contracts, a new one takes a minute to appear, and a POST can time out with or without creating it. A test chooses what goes wrong: `fail_next_posts("C-1", Fault.TIMEOUT_CREATED)`.
-- **The fake clock,** in [fake_clock.py](simulation/fake_clock.py). The code asks for the time in a single place, `clock.now()`, and the simulation replaces it while the night runs. When every task is waiting, asyncio would sleep until the next timer. Here it moves the clock to it instead. So three hours take seconds, and the result is always the same.
+- **The fake clock,** in [fake_clock.py](simulation/fake_clock.py). The code asks for the time in a single place, `clock.now()`, and the simulation replaces it while the night runs. When every task is waiting, asyncio would sleep until the next timer. Here, the clock jumps straight to that moment instead. So three hours take seconds, and the result is always the same.
 - **The repository is the real one, with SQLite.** The simulation saves the cases already approved, because the steps before Renew aren't built.
-- **The rate limit is not simulated.** [rate_limit.py](renewals/platform/rate_limit.py) is the code that would run in production, but it's kind of a simulation because we expect that our company will probably has a global platform gateaway. It gives out one turn every half second, and each call waits for its own.
+- **The rate limit is not simulated.** [rate_limit.py](renewals/platform/rate_limit.py) is the code that would run in production, although the company would probably have a gateway for all its calls to the Platform. It gives out one turn every half second, and each call waits for its own.
 
 ## The tests
 
@@ -279,11 +279,11 @@ What they cover is a POST with no answer, a 429, a rejected POST and a crash.
 
 1. **Confirm the assumptions before going forward.** With the Platform: whether it can still create the contract after a POST times out. With the business: whether a customer can cancel, or be renewed by somebody else, before our night.
 2. **Agree with the other teams how our 2 calls per second are reserved.** [Two other ways of sharing them](docs/ALTERNATIVES.md#three-ways-to-share-the-limit) would also work: by day we would look less often, and with no guarantee at all Renew would adapt its rate.
-3. **HTTP client for the real Platform and project configuration** with the two calls in [api.py](renewals/platform/api.py). It has to tell a rejected contract from a 401 or a 403, which would affect the whole night.
-4. **Build the rest of the steps** so that every customer's tariff is known.
-5. **Connect Postgres, when the application starts.** Its address would come from an environment variable, because it has a password. It also needs the driver, the migrations and a test with it. With a second repository, the connection would be created once and shared.
+3. **Write the HTTP client for the real Platform, and its configuration,** with the two calls in [api.py](renewals/platform/api.py). It has to tell a rejected contract from a 401 or a 403, which would affect the whole night.
+4. **Build the rest of the steps,** starting with Sync, so that every customer's tariff is known.
+5. **Connect Postgres, when the application starts.** Its address would come from an environment variable, because it has a password. It also needs the driver, the migrations and a test with it.
 6. **Add the worker lock, the nightly cap and the kill switch,** and measure real response times.
-7. **Application init & config/settings definition, build, packaging and deployment setup**
+7. **Prepare the application to be deployed:** its start-up, its configuration, the build and the packaging.
 
 ## How I used AI
 
@@ -293,12 +293,13 @@ Then I compared opinions from different sources, including Gemini, ChatGPT and C
 
 So I wrote down what I assumed for the questions I couldn't answer, and chose the design myself: a single worker, with several steps that each have one responsibility. It reminded me of my Operating Systems classes at university. A process can be interrupted and go on later, because its state is saved. That is what this needed: a state machine, with each step adapted to our time windows and to the rate limit.
 
-With the design clear, I used Claude to write almost everything: the code, the tests, the diagrams and the documents. I made the design decisions and guided how the project is organized: one file per step, the rules of a case in its model, and short comments in the code, with an API reference that pdoc generates from them. I also decided which diagrams were needed to see the design and understand it. I did decide about the Rollout and the work organization between the Team, I did proposed what documentation had sense to be part of the project (ALTERNATIVES, ASSUMPTIONS, PROBLEMSD..etc) and I suggested change in how the code was. It took several iterations until the project was easy to follow just by looking at its files.
+With the design clear, I used Claude to write almost everything: the code, the tests, the diagrams and the documents. I made the design decisions and guided how the project is organized: one file per step, the rules of a case in its model, and short comments in the code, with an API reference that pdoc generates from them. I also decided which diagrams were needed to see the design and understand it. I also decided the rollout and how the work is shared out in the team, which documents the project needed (the design, its details and the alternatives), and what to change in the code. It took several iterations until the project was easy to follow just by looking at its files.
 
 **Something I rejected:** Claude suggested sending contracts as soon as they were approved, up to two weeks early, so that one bad night wouldn't affect every contract due. I chose to send only on the last night. This product is built around Pricing, who need to be able to change their mind until the renewal night starts, and the API can't change a contract once it exists. The cost is that an outage lasting the whole window leaves that night's contracts on the default. I would confirm this decision with the business.
 
 **What I changed:**
-- **The wait after a timeout.** Claude first waited five minutes before checking again. I cut it to two: the brief says a new contract can take up to a minute to appear, and one more minute is enough margin.
+
+- **The wait after a timeout.** Claude's first version waited five minutes before checking again. I cut it to two: the brief says a new contract can take up to a minute to appear, and one more minute is enough margin.
 - **Fixed numbers.** The batch size and the number of tasks were written by hand. Now they are worked out from our calls per second, so if our share of the limit changes, we only change one number.
 - **Test needs in production code.** The steps received the clock as a parameter, only so that the tests could use a fake one. Now they ask for the time in one place, and the simulation replaces it from outside.
 - **The database connection.** Each repository opened its own. The real application will have more than one repository, so now they share it.
