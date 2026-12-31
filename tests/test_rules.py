@@ -7,7 +7,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from renewals.business_time import Deadlines, business_date, madrid
 from renewals.models import RenewalCase, SendAttempt, UnexpectedStatus
-from renewals.repositories import RenewalCaseRepository, connect
+from renewals.repositories import RenewalCaseRepository, connect_to_database
 from renewals.settings import renewal_batch_size_for, renewal_tasks_for
 from simulation.renewal_night import approved_case
 
@@ -18,9 +18,9 @@ MIDNIGHT = madrid(MAR_1, time(0, 0))
 
 @pytest.fixture
 def renewal_case_repository():
-    engine = connect("sqlite://")  # in memory
-    yield RenewalCaseRepository(engine)
-    engine.dispose()
+    database_engine = connect_to_database("sqlite://")  # SQLite, in memory
+    yield RenewalCaseRepository(database_engine)
+    database_engine.dispose()
 
 
 @pytest.fixture

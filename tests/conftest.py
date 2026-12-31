@@ -12,7 +12,7 @@ from renewals.business_time import madrid
 from renewals.enums import RenewalStatus
 from renewals.models import RenewalCase
 from renewals.platform.client import PlatformClient
-from renewals.repositories import RenewalCaseRepository, connect
+from renewals.repositories import RenewalCaseRepository, connect_to_database
 from renewals.worker import Worker
 from simulation import fake_clock
 from simulation.fake_platform import Call, FakePlatform
@@ -28,8 +28,8 @@ class RenewalNight:
         self.database_url = f"sqlite:///{database}"
         self.clock = fake_clock.FakeClock(self.at(22, 55))
         self.platform = FakePlatform(self.clock)
-        self.engine = connect(self.database_url)
-        self.renewal_case_repository = RenewalCaseRepository(self.engine)
+        self.database_engine = connect_to_database(self.database_url)
+        self.renewal_case_repository = RenewalCaseRepository(self.database_engine)
 
     @staticmethod
     def at(hour: int, minute: int = 0, second: int = 0) -> datetime:
@@ -63,9 +63,9 @@ class RenewalNight:
 
     def restart(self) -> None:
         """The application starts again. Only the database survives."""
-        self.engine.dispose()
-        self.engine = connect(self.database_url)
-        self.renewal_case_repository = RenewalCaseRepository(self.engine)
+        self.database_engine.dispose()
+        self.database_engine = connect_to_database(self.database_url)
+        self.renewal_case_repository = RenewalCaseRepository(self.database_engine)
 
     # --- Looking at the result ---
 
@@ -94,4 +94,4 @@ class RenewalNight:
 def night(tmp_path):
     night = RenewalNight(str(tmp_path / "renewals.db"))
     yield night
-    night.engine.dispose()
+    night.database_engine.dispose()
