@@ -207,7 +207,7 @@ flowchart LR
 - **The fake Platform,** in [fake_platform.py](simulation/fake_platform.py). A class with the two calls that we need, GET and POST, and no HTTP. It does what the brief says: two POSTs create two contracts, a new one takes a minute to appear, and a POST can time out with or without creating it. A test chooses what goes wrong: `fail_next_posts("C-1", Fault.TIMEOUT_CREATED)`.
 - **The fake clock,** in [fake_clock.py](simulation/fake_clock.py). The code asks for the time in a single place, `clock.now()`, and the simulation replaces it while the night runs. When every task is waiting, asyncio would sleep until the next timer. Here it moves the clock to it instead. So three hours take seconds, and the result is always the same.
 - **The repository is the real one, with SQLite.** The simulation saves the cases already approved, because the steps before Renew aren't built.
-- **The rate limit is not simulated.** [rate_limit.py](renewals/platform/rate_limit.py) is the code that would run in production. It gives out one turn every half second, and each call waits for its own.
+- **The rate limit is not simulated.** [rate_limit.py](renewals/platform/rate_limit.py) is the code that would run in production, but it's kind of a simulation because we expect that our company will probably has a global platform gateaway. It gives out one turn every half second, and each call waits for its own.
 
 ## The tests
 
