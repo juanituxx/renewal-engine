@@ -300,6 +300,7 @@ With the design clear, I used Claude to write almost everything: the code, the t
 **What I changed:**
 
 - **The wait after a timeout.** Claude's first version waited five minutes before checking again. I cut it to two: the brief says a new contract can take up to a minute to appear, and one more minute is enough margin.
+- **What a 429 does.** It stopped the whole batch, but the next one started at once, so it only lost time. Now only that contract waits a minute, and the rest go on.
 - **Fixed numbers.** The batch size and the number of tasks were written by hand. Now they are worked out from our calls per second, so if our share of the limit changes, we only change one number.
 - **Test needs in production code.** The steps received the clock as a parameter, only so that the tests could use a fake one. Now they ask for the time in one place, and the simulation replaces it from outside.
 - **The database connection.** Each repository opened its own. The real application will have more than one repository, so now they share it.
