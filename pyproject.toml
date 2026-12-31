@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "contract-renewal"
+version = "0.1.0"
+description = "Creates each approved contract renewal once, although the POST can time out"
+requires-python = ">=3.11"
+dependencies = [
+    "SQLAlchemy>=2.0.22",
+    "tzdata; sys_platform == 'win32'",  # Windows has no built-in time zone database
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-html>=4", "pdoc>=14"]
+
+[tool.setuptools]
+packages = [
+    "renewals",
+    "renewals.enums",
+    "renewals.models",
+    "renewals.platform",
+    "renewals.repositories",
+    "renewals.steps",
+    "simulation",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
