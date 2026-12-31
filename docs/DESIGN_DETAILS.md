@@ -420,7 +420,7 @@ Every pass asks again for tonight's `APPROVED` cases, so nobody has to tell the 
 - **From 23:00 an approved tariff can't change.** Renew may already have that case in its batch. The old tariff would not be sent, because every save checks that nobody else has changed the case. But that check would stop the pass halfway, so the API has to refuse the change first.
 - **It is for a few late approvals.** The simulation sends about 80 contracts per minute, so 1,000 approved at 01:45 would not fit.
 
-### The business date: at 02:00
+### The business date changes at 02:00
 
 A renewal night crosses midnight, but it is a single date for us: the business date goes from 02:00 to 02:00. It is one function, `business_date`, in [business_time.py](../renewals/business_time.py). When the clocks change, there are still five minutes between the last POST and the job.
 

@@ -36,9 +36,6 @@
                         <li>
                                 <a class="function" href="#BaseRepository.__init__">BaseRepository</a>
                         </li>
-                        <li>
-                                <a class="function" href="#BaseRepository.close">close</a>
-                        </li>
                 </ul>
 
             </li>
@@ -66,6 +63,9 @@
                 </ul>
 
             </li>
+            <li>
+                    <a class="function" href="#connect">connect</a>
+            </li>
     </ul>
 
 
@@ -91,10 +91,10 @@
 
                         <div class="pdoc-code codehilite"><pre><span></span><span id="L-1"><a href="#L-1"><span class="linenos">1</span></a><span class="sd">"""The only code that reads or writes the database. One repository per file."""</span>
 </span><span id="L-2"><a href="#L-2"><span class="linenos">2</span></a>
-</span><span id="L-3"><a href="#L-3"><span class="linenos">3</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">renewals.repositories.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseRepository</span>
+</span><span id="L-3"><a href="#L-3"><span class="linenos">3</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">renewals.repositories.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseRepository</span><span class="p">,</span> <span class="n">connect</span>
 </span><span id="L-4"><a href="#L-4"><span class="linenos">4</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">renewals.repositories.renewal_case</span><span class="w"> </span><span class="kn">import</span> <span class="n">RenewalCaseRepository</span>
 </span><span id="L-5"><a href="#L-5"><span class="linenos">5</span></a>
-</span><span id="L-6"><a href="#L-6"><span class="linenos">6</span></a><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"BaseRepository"</span><span class="p">,</span> <span class="s2">"RenewalCaseRepository"</span><span class="p">]</span>
+</span><span id="L-6"><a href="#L-6"><span class="linenos">6</span></a><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"BaseRepository"</span><span class="p">,</span> <span class="s2">"RenewalCaseRepository"</span><span class="p">,</span> <span class="s2">"connect"</span><span class="p">]</span>
 </span></pre></div>
 
 
@@ -110,30 +110,17 @@
 
     </div>
     <a class="headerlink" href="#BaseRepository"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="BaseRepository-10"><a href="#BaseRepository-10"><span class="linenos">10</span></a><span class="k">class</span><span class="w"> </span><span class="nc">BaseRepository</span><span class="p">:</span>
-</span><span id="BaseRepository-11"><a href="#BaseRepository-11"><span class="linenos">11</span></a><span class="w">    </span><span class="sd">"""Connects to the database and creates the tables that are missing.</span>
-</span><span id="BaseRepository-12"><a href="#BaseRepository-12"><span class="linenos">12</span></a>
-</span><span id="BaseRepository-13"><a href="#BaseRepository-13"><span class="linenos">13</span></a><span class="sd">    The address has no default on purpose. The saved statuses are what prevents duplicates, so</span>
-</span><span id="BaseRepository-14"><a href="#BaseRepository-14"><span class="linenos">14</span></a><span class="sd">    the application must not start with a database that disappears in a crash.</span>
-</span><span id="BaseRepository-15"><a href="#BaseRepository-15"><span class="linenos">15</span></a><span class="sd">    """</span>
-</span><span id="BaseRepository-16"><a href="#BaseRepository-16"><span class="linenos">16</span></a>
-</span><span id="BaseRepository-17"><a href="#BaseRepository-17"><span class="linenos">17</span></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">database_url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="BaseRepository-18"><a href="#BaseRepository-18"><span class="linenos">18</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span> <span class="o">=</span> <span class="n">create_engine</span><span class="p">(</span><span class="n">database_url</span><span class="p">)</span>
-</span><span id="BaseRepository-19"><a href="#BaseRepository-19"><span class="linenos">19</span></a>        <span class="n">Base</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">create_all</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="p">)</span>
-</span><span id="BaseRepository-20"><a href="#BaseRepository-20"><span class="linenos">20</span></a>        <span class="c1"># Each `with self._transaction()` saves everything, or nothing if it fails.</span>
-</span><span id="BaseRepository-21"><a href="#BaseRepository-21"><span class="linenos">21</span></a>        <span class="c1"># expire_on_commit=False: a case can still be read once its transaction is closed.</span>
-</span><span id="BaseRepository-22"><a href="#BaseRepository-22"><span class="linenos">22</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_transaction</span> <span class="o">=</span> <span class="n">sessionmaker</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="p">,</span> <span class="n">expire_on_commit</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">begin</span>
-</span><span id="BaseRepository-23"><a href="#BaseRepository-23"><span class="linenos">23</span></a>
-</span><span id="BaseRepository-24"><a href="#BaseRepository-24"><span class="linenos">24</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="BaseRepository-25"><a href="#BaseRepository-25"><span class="linenos">25</span></a><span class="w">        </span><span class="sd">"""Close the connections to the database."""</span>
-</span><span id="BaseRepository-26"><a href="#BaseRepository-26"><span class="linenos">26</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">dispose</span><span class="p">()</span>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="BaseRepository-24"><a href="#BaseRepository-24"><span class="linenos">24</span></a><span class="k">class</span><span class="w"> </span><span class="nc">BaseRepository</span><span class="p">:</span>
+</span><span id="BaseRepository-25"><a href="#BaseRepository-25"><span class="linenos">25</span></a><span class="w">    </span><span class="sd">"""Opens the transactions. Each repository only adds its queries."""</span>
+</span><span id="BaseRepository-26"><a href="#BaseRepository-26"><span class="linenos">26</span></a>
+</span><span id="BaseRepository-27"><a href="#BaseRepository-27"><span class="linenos">27</span></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">engine</span><span class="p">:</span> <span class="n">Engine</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="BaseRepository-28"><a href="#BaseRepository-28"><span class="linenos">28</span></a>        <span class="c1"># Each `with self._transaction()` saves everything, or nothing if it fails.</span>
+</span><span id="BaseRepository-29"><a href="#BaseRepository-29"><span class="linenos">29</span></a>        <span class="c1"># expire_on_commit=False: a case can still be read once its transaction is closed.</span>
+</span><span id="BaseRepository-30"><a href="#BaseRepository-30"><span class="linenos">30</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_transaction</span> <span class="o">=</span> <span class="n">sessionmaker</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">expire_on_commit</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">begin</span>
 </span></pre></div>
 
 
-            <div class="docstring"><p>Connects to the database and creates the tables that are missing.</p>
-
-<p>The address has no default on purpose. The saved statuses are what prevents duplicates, so
-the application must not start with a database that disappears in a crash.</p>
+            <div class="docstring"><p>Opens the transactions. Each repository only adds its queries.</p>
 </div>
 
 
@@ -141,44 +128,20 @@ the application must not start with a database that disappears in a crash.</p>
                                         <input id="BaseRepository.__init__-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
 <div class="attr function">
             
-        <span class="name">BaseRepository</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">database_url</span><span class="p">:</span> <span class="nb">str</span></span>)</span>
+        <span class="name">BaseRepository</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">engine</span><span class="p">:</span> <span class="n">sqlalchemy</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">base</span><span class="o">.</span><span class="n">Engine</span></span>)</span>
 
                 <label class="view-source-button" for="BaseRepository.__init__-view-source"><span>View Source</span></label>
 
     </div>
     <a class="headerlink" href="#BaseRepository.__init__"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="BaseRepository.__init__-17"><a href="#BaseRepository.__init__-17"><span class="linenos">17</span></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">database_url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="BaseRepository.__init__-18"><a href="#BaseRepository.__init__-18"><span class="linenos">18</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span> <span class="o">=</span> <span class="n">create_engine</span><span class="p">(</span><span class="n">database_url</span><span class="p">)</span>
-</span><span id="BaseRepository.__init__-19"><a href="#BaseRepository.__init__-19"><span class="linenos">19</span></a>        <span class="n">Base</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">create_all</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="p">)</span>
-</span><span id="BaseRepository.__init__-20"><a href="#BaseRepository.__init__-20"><span class="linenos">20</span></a>        <span class="c1"># Each `with self._transaction()` saves everything, or nothing if it fails.</span>
-</span><span id="BaseRepository.__init__-21"><a href="#BaseRepository.__init__-21"><span class="linenos">21</span></a>        <span class="c1"># expire_on_commit=False: a case can still be read once its transaction is closed.</span>
-</span><span id="BaseRepository.__init__-22"><a href="#BaseRepository.__init__-22"><span class="linenos">22</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_transaction</span> <span class="o">=</span> <span class="n">sessionmaker</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="p">,</span> <span class="n">expire_on_commit</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">begin</span>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="BaseRepository.__init__-27"><a href="#BaseRepository.__init__-27"><span class="linenos">27</span></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">engine</span><span class="p">:</span> <span class="n">Engine</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="BaseRepository.__init__-28"><a href="#BaseRepository.__init__-28"><span class="linenos">28</span></a>        <span class="c1"># Each `with self._transaction()` saves everything, or nothing if it fails.</span>
+</span><span id="BaseRepository.__init__-29"><a href="#BaseRepository.__init__-29"><span class="linenos">29</span></a>        <span class="c1"># expire_on_commit=False: a case can still be read once its transaction is closed.</span>
+</span><span id="BaseRepository.__init__-30"><a href="#BaseRepository.__init__-30"><span class="linenos">30</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_transaction</span> <span class="o">=</span> <span class="n">sessionmaker</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">expire_on_commit</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">begin</span>
 </span></pre></div>
 
 
     
-
-                            </div>
-                            <div id="BaseRepository.close" class="classattr">
-                                        <input id="BaseRepository.close-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
-<div class="attr function">
-            
-        <span class="def">def</span>
-        <span class="name">close</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span></span><span class="return-annotation">) -> <span class="kc">None</span>:</span></span>
-
-                <label class="view-source-button" for="BaseRepository.close-view-source"><span>View Source</span></label>
-
-    </div>
-    <a class="headerlink" href="#BaseRepository.close"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="BaseRepository.close-24"><a href="#BaseRepository.close-24"><span class="linenos">24</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="BaseRepository.close-25"><a href="#BaseRepository.close-25"><span class="linenos">25</span></a><span class="w">        </span><span class="sd">"""Close the connections to the database."""</span>
-</span><span id="BaseRepository.close-26"><a href="#BaseRepository.close-26"><span class="linenos">26</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">dispose</span><span class="p">()</span>
-</span></pre></div>
-
-
-            <div class="docstring"><p>Close the connections to the database.</p>
-</div>
-
 
                             </div>
                 </section>
@@ -436,6 +399,43 @@ the application must not start with a database that disappears in a crash.</p>
 
 
                             </div>
+                </section>
+                <section id="connect">
+                            <input id="connect-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
+<div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">connect</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">database_url</span><span class="p">:</span> <span class="nb">str</span></span><span class="return-annotation">) -> <span class="n">sqlalchemy</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">base</span><span class="o">.</span><span class="n">Engine</span>:</span></span>
+
+                <label class="view-source-button" for="connect-view-source"><span>View Source</span></label>
+
+    </div>
+    <a class="headerlink" href="#connect"></a>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="connect-10"><a href="#connect-10"><span class="linenos">10</span></a><span class="k">def</span><span class="w"> </span><span class="nf">connect</span><span class="p">(</span><span class="n">database_url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Engine</span><span class="p">:</span>
+</span><span id="connect-11"><a href="#connect-11"><span class="linenos">11</span></a><span class="w">    </span><span class="sd">"""Connect to the database, and create the tables that are missing.</span>
+</span><span id="connect-12"><a href="#connect-12"><span class="linenos">12</span></a>
+</span><span id="connect-13"><a href="#connect-13"><span class="linenos">13</span></a><span class="sd">    Call it once, when the application starts: all the repositories share the engine, and with it</span>
+</span><span id="connect-14"><a href="#connect-14"><span class="linenos">14</span></a><span class="sd">    its connections.</span>
+</span><span id="connect-15"><a href="#connect-15"><span class="linenos">15</span></a>
+</span><span id="connect-16"><a href="#connect-16"><span class="linenos">16</span></a><span class="sd">    The address has no default on purpose. The saved statuses are what prevents duplicates, so</span>
+</span><span id="connect-17"><a href="#connect-17"><span class="linenos">17</span></a><span class="sd">    the application must not start with a database that disappears in a crash.</span>
+</span><span id="connect-18"><a href="#connect-18"><span class="linenos">18</span></a><span class="sd">    """</span>
+</span><span id="connect-19"><a href="#connect-19"><span class="linenos">19</span></a>    <span class="n">engine</span> <span class="o">=</span> <span class="n">create_engine</span><span class="p">(</span><span class="n">database_url</span><span class="p">)</span>
+</span><span id="connect-20"><a href="#connect-20"><span class="linenos">20</span></a>    <span class="n">Base</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">create_all</span><span class="p">(</span><span class="n">engine</span><span class="p">)</span>
+</span><span id="connect-21"><a href="#connect-21"><span class="linenos">21</span></a>    <span class="k">return</span> <span class="n">engine</span>
+</span></pre></div>
+
+
+            <div class="docstring"><p>Connect to the database, and create the tables that are missing.</p>
+
+<p>Call it once, when the application starts: all the repositories share the engine, and with it
+its connections.</p>
+
+<p>The address has no default on purpose. The saved statuses are what prevents duplicates, so
+the application must not start with a database that disappears in a crash.</p>
+</div>
+
+
                 </section>
     </main>
 <script>

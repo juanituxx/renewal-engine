@@ -15,11 +15,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
+from sqlalchemy import Engine
+
 from renewals.business_time import MADRID, Deadlines
 from renewals.enums import RenewalStatus
 from renewals.models import RenewalCase
 from renewals.platform.client import PlatformClient
-from renewals.repositories import RenewalCaseRepository
+from renewals.repositories import RenewalCaseRepository, connect
 from renewals.settings import (
     REQUESTS_PER_SECOND,
     SECONDS_PER_CALL,
@@ -45,10 +47,10 @@ class Saved:
 
 
 class RecordingRepository(RenewalCaseRepository):
-    """The real repository, in memory. It also writes down every status it saves."""
+    """The real repository. It also writes down every status it saves."""
 
-    def __init__(self, now: Callable[[], datetime]) -> None:
-        super().__init__("sqlite://")  # in memory
+    def __init__(self, engine: Engine, now: Callable[[], datetime]) -> None:
+        super().__init__(engine)
         self._now = now
         self.saved: list[Saved] = []
 
@@ -131,7 +133,8 @@ def simulate(
     """`trouble` says which POSTs go wrong: a contract number, and its Fault."""
     clock = fake_clock.FakeClock(NIGHT.renewal_starts_at)  # 23:00
     platform = FakePlatform(clock, timedelta(seconds=response_time))
-    repository = RecordingRepository(clock)
+    engine = connect("sqlite://")  # in memory
+    repository = RecordingRepository(engine, clock)
     client = PlatformClient(platform, calls_per_second)
     worker = Worker(repository, client, renewal_tasks, batch_size)
     for number in range(1, contracts + 1):
@@ -143,7 +146,7 @@ def simulate(
     two_o_clock = NIGHT.platform_default_at
     passes = fake_clock.run(clock, run_until(two_o_clock, clock, platform, worker))
     result = Result(passes, repository.get_all(), repository.saved, platform)
-    repository.close()
+    engine.dispose()
     return result
 
 
