@@ -1,11 +1,11 @@
 """Simulates the Renew and Resolve steps from 23:00 to 02:00, in a few seconds.
 
-    python simulate.py --one-batch     one batch, task by task, and what happens to its timeouts
+    python simulate.py --one-batch     one batch, and what happens to its timeouts and its 429
     python simulate.py                 a peak renewal night, pass by pass
-    python simulate.py --compare       the same night with other batch sizes and tasks
+    python simulate.py --compare       the same night with other batch sizes, and at other rates
 
-To try other values: --contracts, --response-time, --calls-per-second and --seed. The tasks and
-the batch follow the calls per second, unless --renewal-tasks or --batch-size say otherwise.
+To try other values: --contracts, --response-time, --calls-per-second and --seed. The batch
+follows the calls per second, unless --batch-size says otherwise.
 """
 
 import argparse
@@ -22,12 +22,7 @@ from renewals.enums import RenewalStatus
 from renewals.models import RenewalCase
 from renewals.platform.client import PlatformClient
 from renewals.repositories import RenewalCaseRepository, connect_to_database
-from renewals.settings import (
-    REQUESTS_PER_SECOND,
-    SECONDS_PER_CALL,
-    renewal_batch_size_for,
-    renewal_tasks_for,
-)
+from renewals.settings import REQUESTS_PER_SECOND, renewal_batch_size_for
 from renewals.worker import Worker
 from simulation import fake_clock
 from simulation.fake_platform import Call, FakePlatform, Fault
@@ -35,6 +30,7 @@ from simulation.renewal_night import Pass, approved_case, run_until
 
 SOURCE_CONTRACT_END = date(2027, 3, 31)  # so its renewal night is 28 February
 NIGHT = Deadlines(SOURCE_CONTRACT_END)
+FIRST_CONTRACTS = 12  # the ones that --one-batch draws
 
 
 @dataclass
@@ -81,7 +77,7 @@ class Result:
 
     @property
     def longest_wait(self) -> float:
-        """Seconds from the end of a POST with no answer to the moment Resolve looked."""
+        """Seconds from a timeout to the moment Resolve looked."""
         checks: dict[str, list[datetime]] = {}
         for call in self.platform.calls:
             if made_by_resolve(call):
@@ -89,7 +85,7 @@ class Result:
         waits = []
         for post in self.platform.posts:
             later = [at for at in checks.get(post.customer_id, []) if at >= post.ended_at]
-            if post.answer == "no answer" and later:
+            if post.answer == "timeout" and later:
                 waits.append((later[0] - post.ended_at).total_seconds())
         return max(waits, default=0)
 
@@ -106,26 +102,23 @@ def main() -> None:
 
 
 def read_arguments() -> argparse.Namespace:
-    """The options. The tasks and the batch follow the calls per second."""
+    """The options. The batch follows the calls per second."""
     parser = argparse.ArgumentParser(description="Simulate the renewal night, 23:00 to 02:00.")
-    parser.add_argument("--one-batch", action="store_true", help="one batch, task by task")
-    parser.add_argument("--compare", action="store_true", help="other batch sizes and tasks")
+    parser.add_argument("--one-batch", action="store_true", help="one batch, contract by contract")
+    parser.add_argument("--compare", action="store_true", help="other batch sizes and rates")
     parser.add_argument("--contracts", type=int, default=4000, help="not used by --one-batch")
     parser.add_argument("--batch-size", type=int)
-    parser.add_argument("--renewal-tasks", type=int)
-    parser.add_argument("--response-time", type=float, default=SECONDS_PER_CALL)
+    parser.add_argument("--response-time", type=float, default=2)
     parser.add_argument("--calls-per-second", type=float, default=REQUESTS_PER_SECOND)
     parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
     args.batch_size = args.batch_size or renewal_batch_size_for(args.calls_per_second)
-    args.renewal_tasks = args.renewal_tasks or renewal_tasks_for(args.calls_per_second)
     return args
 
 
 def simulate(
     contracts: int,
     batch_size: int,
-    renewal_tasks: int,
     response_time: float,
     trouble: dict,
     calls_per_second: float = REQUESTS_PER_SECOND,
@@ -135,8 +128,8 @@ def simulate(
     platform = FakePlatform(clock, timedelta(seconds=response_time))
     database_engine = connect_to_database("sqlite://")  # SQLite, in memory
     repository = RecordingRepository(database_engine, clock)
-    client = PlatformClient(platform, calls_per_second)
-    worker = Worker(repository, client, renewal_tasks, batch_size)
+    platform_client = PlatformClient(platform, calls_per_second)
+    worker = Worker(repository, platform_client, batch_size)
     for number in range(1, contracts + 1):
         platform.add_source_contract(f"C-{number}", f"K-{number}", SOURCE_CONTRACT_END)
         repository.save(approved_case(f"C-{number}", f"K-{number}", SOURCE_CONTRACT_END, "T-88"))
@@ -165,52 +158,48 @@ def usual_trouble(contracts: int, seed: int) -> dict:
 
 
 def show_one_batch(args: argparse.Namespace) -> None:
-    """--one-batch: the tasks side by side, and the life of three contracts."""
-    trouble = {2: Fault.TIMEOUT_CREATED, 21: Fault.TIMEOUT_NOT_CREATED}
+    """--one-batch: its first contracts, one under another, and the life of four of them."""
+    trouble = {2: Fault.TIMEOUT_CREATED, 5: Fault.THROTTLED, 21: Fault.TIMEOUT_NOT_CREATED}
     size = args.batch_size
-    result = simulate(
-        size, size, args.renewal_tasks, args.response_time, trouble, args.calls_per_second
-    )
+    result = simulate(size, size, args.response_time, trouble, args.calls_per_second)
     batch = result.passes[0]
 
     print(
-        f"One renewal batch of {size} contracts, shared by {args.renewal_tasks} renewal tasks, "
-        f"{args.response_time:g} s per call\n"
+        f"One renewal batch of {size} contracts, each with its own task, "
+        f"{args.response_time:g} s per call. The first {FIRST_CONTRACTS}:\n"
     )
-    print_tasks(batch)
-    print("\nOne character is half a second, and each number is a contract: its POST.")
-    print("The dots are a POST that gets no answer. Only that task waits.")
+    print_contracts(batch)
+    print("\nOne character is half a second: a new POST leaves in each one.")
+    print("The dots are a POST that times out. The others don't wait for it.")
+    print("The x is a 429. The contract goes back to the queue, for the next batch.")
     print(f"The batch ends at {at(batch.ended_at)}, when all its tasks have finished.\n")
     for number, title in {
         1: "no trouble",
         2: "timeout, but it was created",
+        5: "429, so nothing was created",
         21: "timeout, and it was not created",
     }.items():
         if number <= size:
             print_life(result, f"C-{number}", title)
 
 
-def print_tasks(batch: Pass) -> None:
-    """One line per task. Each character is half a second."""
+def print_contracts(batch: Pass) -> None:
+    """One line per contract. Each character is half a second."""
 
     def position(moment: datetime) -> int:
         """Which character of the line that moment is."""
         return int((moment - batch.started_at).total_seconds() * 2)
 
-    length = position(batch.ended_at) + 1
-    marks = "".join(f"{f'{mark // 2} s':<20}" for mark in range(0, length, 20))
-    print(f"        {marks}".rstrip())
-    for task in sorted({call.made_by for call in batch.calls}):
-        calls = [call for call in batch.calls if call.made_by == task]
-        line = [" "] * length
-        for call in calls:
-            label = "|" + call.customer_id.removeprefix("C-")
-            start, end = position(call.started_at), position(call.ended_at)
-            if call.answer == "no answer":
-                label = label.ljust(end - start, ".")
-            line[start : start + len(label)] = label
-        contracts = len({call.customer_id for call in calls})
-        print(f"{task}  {''.join(line[:length])}  {contracts} contracts")
+    calls = batch.calls[:FIRST_CONTRACTS]
+    length = max(position(call.ended_at) for call in calls) + 1
+    print(
+        ("        " + "".join(f"{f'{mark // 2} s':<10}" for mark in range(0, length, 10))).rstrip()
+    )
+    for call in calls:
+        start, end = position(call.started_at), position(call.ended_at)
+        width = end - start
+        line = {"timeout": "." * width, "429": "x"}.get(call.answer, "=" * width)
+        print(f"{call.customer_id:<6}  {' ' * start}{line}")
 
 
 def print_life(result: Result, customer_id: str, title: str) -> None:
@@ -241,14 +230,13 @@ def show_night(args: argparse.Namespace) -> None:
     result = simulate(
         args.contracts,
         args.batch_size,
-        args.renewal_tasks,
         args.response_time,
         trouble,
         args.calls_per_second,
     )
     print(
         f"{args.contracts} approved contracts, batches of {args.batch_size}, "
-        f"{args.renewal_tasks} renewal tasks, {args.response_time:g} s per call, "
+        f"{args.response_time:g} s per call, "
         f"{args.calls_per_second:g} calls per second\n"
     )
     print("                          Resolve                     Renew")
@@ -277,7 +265,7 @@ def show_night(args: argparse.Namespace) -> None:
     ):
         note = "  not sent in time" if status is RenewalStatus.APPROVED else ""
         print(f"  {status:<13} {count:>5}{note}")
-    print(f"\nContracts whose first POST got no answer: {len(lost)}")
+    print(f"\nContracts whose first POST timed out: {len(lost)}")
     print(f"  {len(lost) - again:>3} sent once")
     print(f"  {again:>3} sent again, after Resolve had looked and not found them")
     print(f"  {duplicates:>3} duplicates")
@@ -297,7 +285,7 @@ def print_pass(number: int, one_pass: Pass, result: Result) -> None:
     to_retry = sum(status is RenewalStatus.APPROVED for status in decided.values())
     batch = len({call.customer_id for call in renewing})
     renewed = sum(call.answer.startswith("201") for call in renewing)
-    timeouts = sum(call.answer == "no answer" for call in renewing)
+    timeouts = sum(call.answer == "timeout" for call in renewing)
     lasts = (one_pass.ended_at - one_pass.started_at).total_seconds()
     print(
         f"  {number:>4}  {at(one_pass.started_at)}  {lasts:>3.0f} s   {len(checked):>6}  {found:>5}"
@@ -306,32 +294,32 @@ def print_pass(number: int, one_pass: Pass, result: Result) -> None:
 
 
 def was_lost(renewal_case: RenewalCase) -> bool:
-    """Did its first POST get no answer?"""
+    """Did its first POST time out?"""
     return renewal_case.send_attempts[0].outcome == "UNCERTAIN"
 
 
-# --- Why 100, and why 4 ---
+# --- Why batches of 100, and why 2 calls per second ---
 
 
 def show_comparison(args: argparse.Namespace) -> None:
-    """--compare: the same night with other batch sizes and other tasks."""
+    """--compare: the same night with other batch sizes, and then at other rates."""
     trouble = usual_trouble(args.contracts, args.seed)
     speed = args.response_time, trouble, args.calls_per_second
     print(f"The same night, {args.contracts} contracts, {args.response_time:g} s per call")
-    print(f"First with {args.renewal_tasks} tasks, then with batches of {args.batch_size}")
 
     print("\n  Batch size  Last POST  Not sent  Longest wait from a timeout to its check")
     for size in sorted({20, 100, 400, args.contracts}):
-        result = simulate(args.contracts, size, args.renewal_tasks, *speed)
+        result = simulate(args.contracts, size, *speed)
         print(
             f"  {size:>10}   {at(result.last_post_at)}  {result.not_sent:>8}"
             f"  {result.longest_wait:>8.0f} s"
         )
 
-    print("\n       Tasks  Last POST  Not sent")
-    for tasks in (1, 2, 4, 8):
-        result = simulate(args.contracts, args.batch_size, tasks, *speed)
-        print(f"  {tasks:>10}   {at(result.last_post_at)}  {result.not_sent:>8}")
+    print("\n  Calls per second  Batch  Last POST  Not sent")
+    for rate in (1, 2, 3, 4):
+        size = renewal_batch_size_for(rate)
+        result = simulate(args.contracts, size, args.response_time, trouble, rate)
+        print(f"  {rate:>16}  {size:>5}   {at(result.last_post_at)}  {result.not_sent:>8}")
 
 
 def made_by_resolve(call: Call) -> bool:
