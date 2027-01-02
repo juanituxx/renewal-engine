@@ -8,13 +8,15 @@ stateDiagram-v2
   [*] --> APPROVED
   APPROVED --> SENDING: Renew, about to POST
   SENDING --> RENEWED: Renew, 201
-  SENDING --> UNCERTAIN: Renew, timeout
+  SENDING --> UNCERTAIN: Renew, no clear answer
   SENDING --> UNCERTAIN: Recover, after a crash
   SENDING --> APPROVED: Renew, 429
   SENDING --> MANUAL_REVIEW: Renew, any other 4xx
   UNCERTAIN --> RENEWED: Resolve, found
   UNCERTAIN --> APPROVED: Resolve, not there
 ```
+
+No clear answer is a 408, any 5xx, or nothing in 35 seconds.
 
 [What each state means](../DESIGN_DETAILS.md#the-life-of-a-renewal-case)
 

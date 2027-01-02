@@ -17,7 +17,7 @@ The times come from the simulation, with 4,000 contracts and 2 seconds per call 
 
 ## 1. If the assumption about timeouts is wrong
 
-The assumption: **a contract that isn't visible one minute after the timeout was never created.** It is how we read the brief: some of the POSTs that time out *were* created, and a new contract takes up to a minute to appear. We would ask the Platform to confirm it.
+The assumption: **a contract that isn't visible one minute after the timeout was never created.** It is how we read the brief: some of the POSTs that time out *were* created, and a new contract takes up to a minute to appear. We assume the same after a 5xx, the other case [without a clear answer](DESIGN_DETAILS.md#the-problem). We would ask the Platform to confirm it.
 
 ```mermaid
 flowchart TD
@@ -47,7 +47,7 @@ sequenceDiagram
 
 | 36 contracts created 10 minutes late | Last POST | Duplicates |
 |---|---|---|
-| Still waiting 2 minutes | 23:48 | **36** |
+| Still waiting 2 minutes | 23:47 | **36** |
 | Waiting 12 minutes | 23:53 | **0** |
 
 Waiting costs almost nothing, because nobody stands still. **The price is paid at the end of the night.** From about X = 3, the 01:55 deadline would have to be earlier too, or a contract of ours could appear after the Platform's 02:00 job. With X = 10 it would be 01:45, and the last POST that can have a retry would leave at about 01:32 instead of 01:52.
@@ -100,7 +100,7 @@ Three needs both POSTs to time out and both contracts to appear after 02:00. Two
 
 | | As we assume | Here |
 |---|---|---|
-| A contract that Resolve or a 201 left as `RENEWED` | Finished | If any of its POSTs timed out, Sync goes on looking until the source contract ends |
+| A contract that Resolve or a 201 left as `RENEWED` | Finished | If any of its POSTs got no clear answer, Sync goes on looking until the source contract ends |
 | Still `UNCERTAIN` at 01:55 | Sync looks until a contract appears | Sync looks until the source contract ends, because a second one may appear |
 | Never sent, so on the default | Sync looks until the default appears | The same |
 | Two or more contracts | Can't happen | `MANUAL_REVIEW`, with the reason `DUPLICATE` |
@@ -138,10 +138,10 @@ The batch is worked out from our limit, so there is only one number to change, `
 | 0.5 | 25 | 01:29 |
 | 1 | 50 | 00:19 |
 | **2** | **100** | **23:45** |
-| 3 | 150 | 23:31 |
+| 3 | 150 | 23:30 |
 | 4 | 200 | 23:25 |
 
-- **A timeout waits about the same with any limit,** 186 to 198 seconds at most in this table, because a batch always lasts [about 50 seconds](DESIGN_DETAILS.md#why-batches-of-100).
+- **A timeout waits about the same with any limit,** 186 to 203 seconds at most in this table, because a batch always lasts [about 50 seconds](DESIGN_DETAILS.md#why-batches-of-100).
 - **Resolve doesn't change.** It makes a few calls per pass, inside the same limit.
 - **The cost of going faster** is for the others: with 4, we would leave them 1.
 
@@ -205,7 +205,7 @@ Renew sends without looking because, with our assumptions, there is nothing to s
 |---|---|---|
 | How | GET of the contracts that end on that date, 100 per page | GET of the customer's contracts |
 | Calls on a peak night | 40 more | 4,000 more |
-| Last POST | 23:47 | 00:26 |
+| Last POST | 23:46 | 00:26 |
 | With one call per second | 00:20 | 01:39 |
 | Who cancelled before 23:00 | Seen, even if Discovery didn't run | Seen |
 | Who cancels during the night, before their POST | Not seen: the list is from 23:00. Asking for it again every 15 minutes helps, for 40 calls each time | Seen |
@@ -223,10 +223,10 @@ Hardly anything changes. Each contract has its own task, so a slow call delays n
 | Seconds per call, in reality | Last POST |
 |---|---|
 | **2** | **23:45** |
-| 4 | 23:48 |
-| 8 | 23:54 |
-| 15 | 00:05 |
-| 28 | 00:28 |
+| 4 | 23:47 |
+| 8 | 23:52 |
+| 15 | 00:00 |
+| 28 | 00:17 |
 
 All 4,000 are renewed in every one. Slower than that they would be timeouts, because we assume that the Platform gives up after 30 seconds. What grows is the number of POSTs open at once: with 15 seconds per call, about 30.
 
@@ -235,12 +235,12 @@ All 4,000 are renewed in every one. Slower than that they would be timeouts, bec
 | Contracts in one night | Starts | Last POST | Time left until 01:55 |
 |---|---|---|---|
 | **4,000, today's peak** | 23:00 | 23:45 | 2 h 10 min |
-| 8,000 | 23:00 | 00:29 | 1 h 26 min |
-| 10,000 | 23:00 | 00:53 | 1 h 2 min |
-| 13,000 | 23:00 | 01:25 | 30 min |
-| 15,000 | 23:00 | 01:47 | 8 min: about the maximum |
-| 16,000 | 22:00 | 00:57 | 58 min |
-| 16,000, with 4 calls per second | 23:00 | 00:43 | 1 h 12 min |
+| 8,000 | 23:00 | 00:28 | 1 h 27 min |
+| 10,000 | 23:00 | 00:52 | 1 h 3 min |
+| 13,000 | 23:00 | 01:23 | 32 min |
+| 15,000 | 23:00 | 01:45 | 10 min: about the maximum |
+| 16,000 | 22:00 | 00:55 | 1 h |
+| 16,000, with 4 calls per second | 23:00 | 00:40 | 1 h 15 min |
 
 **I would act at about 10,000,** while there is still time to recover from an outage. In this order:
 

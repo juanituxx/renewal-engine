@@ -23,7 +23,7 @@ flowchart TD
   class B,C,F,G,H design
 ```
 
-If it isn't its hour, a step does nothing and the pass goes on. Renew, Sync and Discovery work by batches of up to 100 calls, about 50 seconds, so none of them holds up the others for long. After each batch of Renew, Resolve can look at the timeouts: [why 100](../DESIGN_DETAILS.md#why-batches-of-100).
+If it isn't its hour, a step does nothing and the pass goes on. Renew, Sync and Discovery work by batches of up to 100 calls, about 50 seconds, so none of them holds up the others for long. After each batch of Renew, Resolve can look at what is in doubt: [why 100](../DESIGN_DETAILS.md#why-batches-of-100). If Resolve gets no clear answer from the Platform, Renew doesn't send in that pass, and the worker waits a minute.
 
 ## What each step reads and writes
 

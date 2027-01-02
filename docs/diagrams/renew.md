@@ -9,7 +9,7 @@ flowchart LR
   T1 & T2 & T3 & T4 --> L["Our limit<br/>a POST every half second"] --> W["Gateway"] --> P["Platform"]
 ```
 
-No contract waits for the answer of another. The limit decides when each one leaves. After the batch, the worker stops to look at the timeouts: [why 100](../DESIGN_DETAILS.md#why-batches-of-100).
+No contract waits for the answer of another. The limit decides when each one leaves. After the batch, the worker stops to look at what is in doubt: [why 100](../DESIGN_DETAILS.md#why-batches-of-100).
 
 ## What a task does with its contract
 
@@ -19,7 +19,7 @@ flowchart TD
   H -- no --> N["stays APPROVED<br/>not sent"]
   H -- yes --> S["save SENDING"] --> P{"POST"}
   P -- "201" --> R["RENEWED"]
-  P -- "timeout: 408, 504<br/>or no answer" --> U["UNCERTAIN<br/>left for Resolve"]
+  P -- "no clear answer:<br/>408, any 5xx<br/>or nothing in 35 s" --> U["UNCERTAIN<br/>left for Resolve"]
   P -- "any other<br/>4xx" --> M["MANUAL_REVIEW"]
   P -- "429, from<br/>the gateway" --> W["back to APPROVED<br/>for a later batch"]
 ```

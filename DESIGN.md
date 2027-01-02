@@ -4,11 +4,11 @@
 
 **The hard part is "once".** The same POST sent twice creates two contracts. About 2% of the POSTs time out, some 80 on a peak night, and some of those create the contract anyway. So we never repeat a POST without finding out first what happened to it.
 
-**What we assume.** The customer wants to go on, only we renew them before 02:00, and a contract not visible a minute after the timeout was never created. We use at most 2 of the company's 5 calls per second. Section 3 and [docs/ALTERNATIVES.md](docs/ALTERNATIVES.md) say what changes if one of these is false. More in [docs/DESIGN_DETAILS.md](docs/DESIGN_DETAILS.md) and [docs/diagrams](docs/diagrams).
+**What we assume.** The customer wants to go on, only we renew them before 02:00, and a contract not visible a minute after a timeout or a 5xx was never created. We use at most 2 of the company's 5 calls per second. Section 3 and [docs/ALTERNATIVES.md](docs/ALTERNATIVES.md) say what changes if one of these is false. More in [docs/DESIGN_DETAILS.md](docs/DESIGN_DETAILS.md) and [docs/diagrams](docs/diagrams).
 
 ## 1. How it works
 
-**One worker** repeats the same pass all day: eight steps, in this order. They never call each other: each takes from Postgres the cases in its status and leaves them in another. Renew sends up to 100 contracts in each pass, and then Resolve can look at the timeouts. If it has none, the worker pauses for a minute. Sync and Discovery look every hour. Pricing approves in its own UI, until 01:55. In green, what is built.
+**One worker** repeats the same pass all day: eight steps, in this order. They never call each other: each takes from Postgres the cases in its status and leaves them in another. Renew sends up to 100 contracts in each pass, and then Resolve can look at what is in doubt. If it sends none, the worker pauses for a minute. Sync and Discovery look every hour. Pricing approves in its own UI, until 01:55. In green, what is built.
 
 ```mermaid
 flowchart LR
@@ -23,7 +23,7 @@ flowchart LR
 | 1. **Recover** | Every pass | Finds the POSTs that a crash interrupted | `UNCERTAIN` |
 | 2. Close | Every pass | At 02:00, gives up what was not approved or not sent | `EXPIRED` |
 | 3.&nbsp;Update&nbsp;recommendations | Every pass | Reads the CSV; never changes an approved tariff | `PROPOSED` |
-| 4. **Resolve** | 23:00–01:55 | Looks if a POST that timed out created the contract | `RENEWED`, `APPROVED` |
+| 4. **Resolve** | 23:00–01:55 | Looks if a POST with no clear answer created the contract | `RENEWED`, `APPROVED` |
 | 5. **Renew** | 23:00–01:55 | Sends the approved contracts. The only step that POSTs | `RENEWED`, `UNCERTAIN` |
 | 6. Sync | Hourly, by day | Finds which tariff the customers not confirmed as renewed got | `RENEWED`, `EXPIRED` |
 | 7. Notify | Every pass | Tells customers the tariff applied, ours or the default | `NOTIFIED` |
@@ -33,7 +33,7 @@ flowchart LR
 flowchart LR
   D[DETECTED] --> P[PROPOSED] --> A[APPROVED] --> S[SENDING] --> R[RENEWED] --> N[NOTIFIED]
   D -- Pricing sets a tariff --> A
-  S -- timeout --> U[UNCERTAIN]
+  S -- no clear answer --> U[UNCERTAIN]
   U -- it is there --> R
   U -- it isn't, send again --> A
   A -- "02:00, not sent" --> E[EXPIRED + reason]
@@ -44,7 +44,7 @@ flowchart LR
 
 - **State machine.** Only an `APPROVED` case can be sent, and `SENDING` is saved before the POST leaves. A crash can't hide one.
 - **Priority queue.** It is a query: tonight's `APPROVED` cases, those sent fewer times first, so that a few contracts that always time out can't take the whole night. No message broker: it could deliver twice, and the steps only need to share a status.
-- **Safe retries.** Renew never repeats a POST that timed out. Resolve puts the case back in the queue only if nothing was created.
+- **Safe retries.** Renew never repeats a POST without a clear answer. Resolve puts it back in the queue only if nothing was created.
 
 **Data.** `renewal_cases` (contract IDs, dates, status and reason, recommended, approved and applied tariff, next check), `send_attempts` (one per POST, saved before it), `notices` (saved with the applied tariff), `pricing_files`, `recommendations`.
 
@@ -55,7 +55,7 @@ flowchart LR
   Q[("THE QUEUE: APPROVED<br/>sent fewer times first")] -- "next 100" --> N["RENEW<br/>POST, one task each"]
   N -- "429: back" --> Q
   N -- "201" --> R["RENEWED"]
-  N -- "timeout" --> U["UNCERTAIN<br/>waits 2 minutes"]
+  N -- "no clear answer" --> U["UNCERTAIN<br/>waits 2 minutes"]
   U --> S["RESOLVE<br/>looks, GET"]
   S -- "it is there" --> R
   S -- "it isn't: back" --> Q
@@ -70,11 +70,12 @@ Each contract has its own task. It waits for its turn in our rate limit, checks 
 | | What happens | What we do | The case |
 |---|---|---|---|
 | **Renew** sends | 201 | Save the ID of the new contract | `RENEWED` |
-| | Timeout: 408, 504 or no answer in 35 s | Resolve will look. No other contract waits | `UNCERTAIN` |
+| | No clear answer: 408, 5xx or over 35 s | Resolve will look. No other contract waits | `UNCERTAIN` |
 | | 429: nothing was created | Straight back to Renew's queue | `APPROVED` |
 | | Any other 4xx: nothing was created | Not sent again. It stays there, for a person | `MANUAL_REVIEW` |
 | **Resolve** looks | After 2 minutes, it is there | It isn't sent again | `RENEWED` |
 | | After 2 minutes, it isn't | Back to Renew's queue, as many times as needed until 01:55 | `APPROVED` |
+| | No clear answer either | If it is the first GET, nothing is sent in this pass | `UNCERTAIN` |
 
 **We chose the 2 minutes:** one for the contract to appear and one of margin. After a 429 there is no wait.
 
@@ -84,7 +85,7 @@ Each contract has its own task. It waits for its turn in our rate limit, checks 
 |---|---|---|
 | Rate&nbsp;limit | 2&nbsp;per&nbsp;second | Our own limit: it leaves 3 for the others. Over the 5, the company's gateway answers 429 |
 | Tasks | 1&nbsp;per&nbsp;contract | The rate limit spaces them out: a POST every half second, however long each one takes |
-| Batch | 100&nbsp;contracts | 2 calls per second × 50 seconds. Then we stop to look at the timeouts ([why 100](docs/DESIGN_DETAILS.md#why-batches-of-100)) |
+| Batch | 100&nbsp;contracts | 2 calls per second × 50 seconds. Then we stop to look at what is in doubt ([why 100](docs/DESIGN_DETAILS.md#why-batches-of-100)) |
 | Window | 23:00–01:55 | We stop 5 minutes before the 02:00 job: up to 90 seconds until it can see a contract, and a margin |
 
 ## 3. If an assumption changes
@@ -93,7 +94,7 @@ Each contract has its own task. It waits for its turn in our rate limit, checks 
 |---|---|
 | We take another limit | One number. With 1 call per second: batches of 50, and a peak ends at 00:19. With 0.5, at 01:29 |
 | The others are busy | We keep trying. If they use 4.5 of the 5, a peak ends by 00:10. Only a reserved quota can promise it ([more](docs/ALTERNATIVES.md#three-ways-to-share-the-limit)) |
-| Calls are slower | Almost nothing, because no contract waits for another: with 15 seconds per call, a peak ends at 00:05 |
+| Calls are slower | Almost nothing, because no contract waits for another: with 15 seconds per call, a peak ends at 00:00 |
 | Volume grows | About 15,000 fit. At 10,000 we start at 22:00, and then ask for a higher limit |
 | Customers can cancel | Discovery sees it, until its last look. Later, a ticket. Or a GET before each POST: 00:26 |
 | Somebody&nbsp;else&nbsp;renews | The same GET before each POST: twice the calls, in batches of 50 |
@@ -123,7 +124,7 @@ Duplicates can't happen if we are right about the timeouts: that is why it is th
 | Down, and back after 01:55 | The same | No more POSTs. What was not sent expires, and gets the default |
 | Still in doubt at 01:55 | Cases in `UNCERTAIN` | Not sent again. From 02:00 Sync finds which tariff they got |
 | The Platform refuses a POST | Case in `MANUAL_REVIEW` | It stays there, for a person. The customer gets the default |
-| Platform down, or gateway full | Timeouts, or 429s | We keep trying until 01:55. A peak still fits after 90 minutes |
+| Platform down, or gateway full | No clear answers, or 429s | We keep trying until 01:55. A peak fits if it is back by 01:00 |
 | The Platform's 02:00 job fails | No new contract by 08:00 | Alert; Sync keeps looking, and nobody creates it by hand |
 | Customer notified too late | Not sent on D‑30 | Very unlikely: we would have to be down for almost two days |
 | Pricing is late to approve | Reminders,&nbsp;D‑35&nbsp;and&nbsp;D‑32 | It can still approve until 01:55. We never approve automatically |
@@ -147,7 +148,7 @@ Duplicates can't happen if we are right about the timeouts: that is why it is th
 
 | Question | Who | Assumed meanwhile |
 |---|---|---|
-| If a contract isn't visible a minute after the timeout, was it never created? | Platform | Yes: it is how we read the brief |
+| If a contract isn't visible a minute after a timeout or a 5xx, was it never created? | Platform | Yes: it is how we read the brief |
 | Does the Platform have a test environment? How long is a call? | Platform | No, we fake it; 2 seconds |
 | Is the 02:00 job on Madrid time? When does it finish? | Platform | Yes; unknown, so Sync keeps looking |
 | Does the Platform tell customers about a default renewal? | Platform | No, so we do |
