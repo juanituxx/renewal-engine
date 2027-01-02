@@ -8,7 +8,7 @@ flowchart LR
   API --> DB[("Postgres")]
   CSV["Daily CSV"] --> W["WORKER<br/>one, always on"]
   W <--> DB
-  W --> GW["Gateway<br/>up to 2 calls per second"] --> P["Platform"]
+  W --> GW["Gateway<br/>5 calls per second<br/>for the whole company"] --> P["Platform"]
   W --> N["Notification service"]
   C["External check"] -- "heartbeat?" --> W
   style W fill:#0a6b5e,color:#fff

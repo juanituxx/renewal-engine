@@ -8,10 +8,10 @@ stateDiagram-v2
   [*] --> APPROVED
   APPROVED --> SENDING: Renew, about to POST
   SENDING --> RENEWED: Renew, 201
-  SENDING --> UNCERTAIN: Renew, no answer
+  SENDING --> UNCERTAIN: Renew, timeout
   SENDING --> UNCERTAIN: Recover, after a crash
   SENDING --> APPROVED: Renew, 429
-  SENDING --> MANUAL_REVIEW: Renew, 4xx
+  SENDING --> MANUAL_REVIEW: Renew, any other 4xx
   UNCERTAIN --> RENEWED: Resolve, found
   UNCERTAIN --> APPROVED: Resolve, not there
 ```
@@ -39,11 +39,11 @@ stateDiagram-v2
   PROPOSED --> EXPIRED: Close, 02#58;00
   APPROVED --> EXPIRED: Close, 02#58;00
   UNCERTAIN --> EXPIRED: Sync, got the default
-  SENDING --> MANUAL_REVIEW: Renew, 4xx
-  MANUAL_REVIEW --> APPROVED: Pricing, another tariff
-  MANUAL_REVIEW --> EXPIRED: Sync, got the default
+  SENDING --> MANUAL_REVIEW: Renew, any other 4xx
   RENEWED --> NOTIFIED: Notify
 ```
+
+A rejected case stays in `MANUAL_REVIEW`, [also after its night](../DESIGN_DETAILS.md#a-post-that-the-platform-refuses).
 
 Not drawn: `SENDING` also goes back to `APPROVED` after a 429. `CANCELLED` is only for [customers who cancel](../ALTERNATIVES.md#3-if-customers-can-cancel), and we assume that they don't.
 

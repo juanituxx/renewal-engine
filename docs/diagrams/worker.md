@@ -11,9 +11,9 @@ flowchart TD
   B --> C["3. Update recommendations<br/>every pass"]
   C --> D["4. Resolve<br/>23:00 to 01:55"]
   D --> E["5. Renew<br/>23:00 to 01:55"]
-  E --> F["6. Sync<br/>02:00 to 23:00"]
+  E --> F["6. Sync<br/>once an hour<br/>02:00 to 23:00"]
   F --> G["7. Notify<br/>every pass"]
-  G --> H["8. Discovery<br/>02:00 to 23:00"]
+  G --> H["8. Discovery<br/>once an hour<br/>02:00 to 23:00"]
   H --> Q{"Did Renew<br/>have a batch?"}
   Q -- "yes: at once" --> S
   Q -- "no: wait a minute" --> S
@@ -23,7 +23,7 @@ flowchart TD
   class B,C,F,G,H design
 ```
 
-Outside its hours, a step does nothing and the pass goes on. Renew, Sync and Discovery work by batches of up to 100 calls, about 50 seconds, so none of them holds up the others for long.
+If it isn't its hour, a step does nothing and the pass goes on. Renew, Sync and Discovery work by batches of up to 100 calls, about 50 seconds, so none of them holds up the others for long. After each batch of Renew, Resolve can look at the timeouts: [why 100](../DESIGN_DETAILS.md#why-batches-of-100).
 
 ## What each step reads and writes
 

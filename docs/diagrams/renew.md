@@ -5,23 +5,23 @@
 ```mermaid
 flowchart LR
   N[("Renewal night<br/>up to 4,000")] -- "next 100" --> Q["Renewal batch"]
-  Q --> T1["Task 1"] & T2["Task 2"] & T3["Task 3"] & T4["Task 4"]
-  T1 & T2 & T3 & T4 --> L["Shared limit<br/>2 calls per second"] --> P["Platform"]
+  Q --> T1["Contract 1<br/>its own task"] & T2["Contract 2<br/>its own task"] & T3["…"] & T4["Contract 100<br/>its own task"]
+  T1 & T2 & T3 & T4 --> L["Our limit<br/>a POST every half second"] --> W["Gateway"] --> P["Platform"]
 ```
 
-No task waits for the others before taking its next contract.
+No contract waits for the answer of another. The limit decides when each one leaves. After the batch, the worker stops to look at the timeouts: [why 100](../DESIGN_DETAILS.md#why-batches-of-100).
 
-## What a task does with each case
+## What a task does with its contract
 
 ```mermaid
 flowchart TD
-  T["Take the next contract<br/>APPROVED"] --> H{"Before<br/>01:55?"}
+  T["One contract, APPROVED<br/>waits for its turn"] --> H{"Before<br/>01:55?"}
   H -- no --> N["stays APPROVED<br/>not sent"]
   H -- yes --> S["save SENDING"] --> P{"POST"}
   P -- "201" --> R["RENEWED"]
-  P -- "timeout or 5xx" --> U["UNCERTAIN<br/>left for Resolve"]
-  P -- "4xx" --> M["MANUAL_REVIEW"]
-  P -- "429" --> W["back to APPROVED<br/>try again in a minute"]
+  P -- "timeout: 408, 504<br/>or no answer" --> U["UNCERTAIN<br/>left for Resolve"]
+  P -- "any other<br/>4xx" --> M["MANUAL_REVIEW"]
+  P -- "429, from<br/>the gateway" --> W["back to APPROVED<br/>for a later batch"]
 ```
 
 [How Renew works inside](../DESIGN_DETAILS.md#renew)
