@@ -39,13 +39,18 @@ class RenewalCaseRepository(BaseRepository):
         return self._find(select(RenewalCase).where(RenewalCase.status == RenewalStatus.SENDING))
 
     def get_uncertain_cases_due(self, renewal_night: date, now: datetime) -> list[RenewalCase]:
-        """For Resolve: the uncertain cases of this renewal night that have waited enough."""
+        """For Resolve: the uncertain cases of this renewal night that have waited enough.
+
+        The one that has waited longest goes first.
+        """
         return self._find(
-            select(RenewalCase).where(
+            select(RenewalCase)
+            .where(
                 RenewalCase.status == RenewalStatus.UNCERTAIN,
                 RenewalCase.renewal_business_date == renewal_night,
                 RenewalCase.next_check_at <= now,
             )
+            .order_by(RenewalCase.next_check_at)
         )
 
     def get_next_renewal_batch(self, renewal_night: date, size: int) -> list[RenewalCase]:

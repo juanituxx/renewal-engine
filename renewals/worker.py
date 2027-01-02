@@ -35,8 +35,8 @@ class Worker:
         recover(self._renewal_case_repository)  # 1
         close()  # 2, not built
         update_recommendations()  # 3, not built
-        await resolve(self._renewal_case_repository, self._platform_client)  # 4
-        renewed = await renew(  # 5
+        clear_answer = await resolve(self._renewal_case_repository, self._platform_client)  # 4
+        renewed = clear_answer and await renew(  # 5: without a clear answer, it doesn't send
             self._renewal_case_repository,
             self._platform_client,
             self._renewal_batch_size,

@@ -1,4 +1,4 @@
-"""Resolve: after a POST that timed out, wait, look, and send again only what isn't there."""
+"""Resolve: after a POST with no clear answer, wait, look, and send again only what isn't there."""
 
 from datetime import timedelta
 from itertools import pairwise
@@ -7,9 +7,14 @@ import pytest
 
 from renewals.enums import RenewalStatus
 from renewals.settings import RENEWAL_BATCH_SIZE
-from simulation.fake_platform import Crash, Fault
+from simulation.fake_platform import Call, Crash, Fault
 
-# --- After a timeout ---
+
+def _methods(calls: list[Call]) -> list[str]:
+    return [call.method for call in calls]
+
+
+# --- Without a clear answer ---
 
 
 def test_the_contract_was_created_so_it_is_not_sent_again(night):
@@ -80,6 +85,33 @@ def test_if_we_cannot_look_we_do_not_send_and_try_again_later(night):
     night.run_until(2)
     assert night.posts() == ["C-1", "C-1"]
     assert night.status_of(renewal_case_id) is RenewalStatus.RENEWED
+
+
+def test_without_a_clear_answer_nothing_else_is_looked_at_or_sent(night):
+    contracts = 3 * RENEWAL_BATCH_SIZE
+    night.add_cases(contracts)
+    for number in range(1, contracts + 1):
+        night.platform.fail_next_posts(f"C-{number}", Fault.TIMEOUT_NOT_CREATED)
+        night.platform.unreachable_for.add(f"C-{number}")
+
+    passes = night.run_until(23, 30)
+
+    looked = [one_pass.calls for one_pass in passes if "GET" in _methods(one_pass.calls)]
+    assert len(looked) > 1
+    assert all(_methods(calls) == ["GET"] for calls in looked)
+
+
+def test_after_a_clear_answer_the_rest_are_looked_at_together(night):
+    night.respond_in(seconds=5)
+    night.add_cases(20)
+    for number in range(1, 21):
+        night.platform.fail_next_posts(f"C-{number}", Fault.TIMEOUT_CREATED)
+
+    night.run_until(2)
+
+    first, second, third, *_ = [call for call in night.platform.calls if call.method == "GET"]
+    assert second.started_at >= first.ended_at
+    assert third.started_at < second.ended_at
 
 
 def test_it_is_sent_again_until_the_platform_answers(night):
