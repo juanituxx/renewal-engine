@@ -1,7 +1,7 @@
 """What to do with a case, given the contracts the Platform shows for its customer.
 
 It assumes that only we create renewals before 02:00, and that a contract that isn't visible a
-minute after the timeout was never created. docs/ALTERNATIVES.md says what changes otherwise.
+minute after a timeout or a 5xx was never created. docs/ALTERNATIVES.md says what changes otherwise.
 """
 
 from renewals.enums import RenewalStatus

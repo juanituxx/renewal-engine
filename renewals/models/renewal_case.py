@@ -99,7 +99,7 @@ class RenewalCase(Base):
         self.move_to(RenewalStatus.RENEWED)
 
     def mark_uncertain(self, check_at: datetime) -> None:
-        """The POST timed out: the contract may exist or not."""
+        """The POST got no clear answer: the contract may exist or not."""
         self._finish_attempt(SendOutcome.UNCERTAIN)
         self.move_to(RenewalStatus.UNCERTAIN)
         self.next_check_at = check_at

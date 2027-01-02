@@ -8,7 +8,7 @@ from math import ceil
 REQUESTS_PER_SECOND = 2
 
 CALLS_PER_CONTRACT = 1  # the POST
-BATCH_SECONDS = 50  # our choice: how long Renew sends before we stop to look at the timeouts
+BATCH_SECONDS = 50  # our choice: how long Renew sends before we stop to look at what is in doubt
 
 
 def renewal_batch_size_for(requests_per_second: float) -> int:

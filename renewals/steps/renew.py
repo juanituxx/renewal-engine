@@ -4,10 +4,10 @@ It doesn't look at the customer first, because that would double the calls. If t
 about a contract, its case is not APPROVED, so it isn't here.
 
     renewal night   every contract due tonight, up to 4,000
-    renewal batch   the next 100. After each batch we stop, so that Resolve can look at the timeouts
+    renewal batch   the next 100. After each batch we stop, so that Resolve can look
     renewal tasks   one for each contract of the batch. The rate limit spaces them out
 
-A POST that times out is left UNCERTAIN, and Resolve finds out what happened to it.
+A POST with no clear answer is left UNCERTAIN, and Resolve finds out what happened to it.
 """
 
 import asyncio
@@ -15,7 +15,7 @@ import asyncio
 from renewals import clock
 from renewals.business_time import business_date
 from renewals.models import RenewalCase
-from renewals.platform.api import Rejected, Throttled, TimedOut
+from renewals.platform.api import NoClearAnswer, Rejected, Throttled
 from renewals.platform.client import PlatformClient
 from renewals.repositories import RenewalCaseRepository
 from renewals.settings import WAIT_BEFORE_CHECKING
@@ -75,7 +75,7 @@ async def _send(
             renewal_case.approved_tariff,
             renewal_case.deadlines.renewal_contract_start_date,
         )
-    except TimedOut:
+    except NoClearAnswer:
         renewal_case.mark_uncertain(check_at=clock.now() + WAIT_BEFORE_CHECKING)
     except Rejected:
         renewal_case.mark_rejected()

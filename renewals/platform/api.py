@@ -20,8 +20,8 @@ class PlatformError(Exception):
     """A call that did not succeed."""
 
 
-class TimedOut(PlatformError):
-    """A 408, a 504, or no answer before we hang up. A POST may still have created the contract."""
+class NoClearAnswer(PlatformError):
+    """A 408, any 5xx, or nothing before we hang up. A POST may have created the contract."""
 
 
 class Rejected(PlatformError):

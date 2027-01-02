@@ -47,6 +47,16 @@ def test_no_answer_at_all_we_hang_up_after_35_seconds(night):
     assert night.status_of(renewal_case_id) is RenewalStatus.UNCERTAIN
 
 
+def test_5xx_the_contract_may_exist_so_resolve_looks_before_sending_again(night):
+    renewal_case_id = night.add_case()
+    night.platform.fail_next_posts("C-1", Fault.ERROR_500)
+
+    night.run_until(2)
+
+    assert [call.method for call in night.platform.calls] == ["POST", "GET"]  # it was there
+    assert night.status_of(renewal_case_id) is RenewalStatus.RENEWED
+
+
 def test_4xx_goes_to_a_person_and_is_not_repeated(night):
     renewal_case_id = night.add_case()
     night.platform.fail_next_posts("C-1", Fault.REJECTED)

@@ -5,7 +5,7 @@ from collections.abc import Awaitable
 from datetime import date
 from typing import TypeVar
 
-from renewals.platform.api import Contract, Platform, TimedOut
+from renewals.platform.api import Contract, NoClearAnswer, Platform
 from renewals.platform.rate_limit import RateLimiter
 from renewals.settings import ANSWER_TIMEOUT, REQUESTS_PER_SECOND
 
@@ -41,10 +41,11 @@ class PlatformClient:
 async def _answer(call: Awaitable[T]) -> T:
     """Wait for the answer, but not for more than ANSWER_TIMEOUT.
 
-    After that we hang up and raise `TimedOut`, as after a 408 or a 504: the call may have worked.
+    After that we hang up and raise `NoClearAnswer`, as after a 408 or a 5xx: the call may have
+    worked.
     """
     try:
         async with asyncio.timeout(ANSWER_TIMEOUT.total_seconds()):
             return await call
     except TimeoutError as error:
-        raise TimedOut("no answer in time") from error
+        raise NoClearAnswer("nothing in time") from error

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from enum import Enum, auto
 
-from renewals.platform.api import Contract, Rejected, Throttled, TimedOut
+from renewals.platform.api import Contract, NoClearAnswer, Rejected, Throttled
 from simulation.fake_clock import FakeClock
 
 VISIBLE_AFTER = timedelta(minutes=1)
@@ -32,6 +32,7 @@ class Fault(Enum):
     TIMEOUT_CREATED = auto()
     TIMEOUT_NOT_CREATED = auto()
     NEVER_ANSWERS = auto()  # creates the contract, then nothing: we have to hang up
+    ERROR_500 = auto()  # creates the contract, and then breaks
     CRASH_AFTER_CREATE = auto()
     REJECTED = auto()
     THROTTLED = auto()
@@ -79,7 +80,7 @@ class FakePlatform:
         with self._recorded("GET", customer_id) as call:
             await _wait(self._response_time)
             if customer_id in self.unreachable_for:
-                raise TimedOut("GET timed out")
+                raise NoClearAnswer("GET timed out")
             visible = [
                 contract
                 for contract, created_at in self._contracts[customer_id]
@@ -118,6 +119,9 @@ class FakePlatform:
         if fault is Fault.NEVER_ANSWERS:
             await _wait(timedelta(days=1))
         await _wait(self._response_time)
+        if fault is Fault.ERROR_500:
+            call.answer = "500"
+            raise NoClearAnswer("500")
         if fault is Fault.CRASH_AFTER_CREATE:
             raise Crash
         return contract_id
@@ -185,4 +189,4 @@ async def _wait(how_long: timedelta) -> None:
 async def _time_out() -> None:
     """The Platform gives up after 30 seconds. It would be a 408 or a 504."""
     await _wait(PLATFORM_TIMEOUT)
-    raise TimedOut("the Platform gave up")
+    raise NoClearAnswer("the Platform gave up")
