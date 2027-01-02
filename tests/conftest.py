@@ -75,12 +75,13 @@ class RenewalNight:
     def status_of(self, renewal_case_id: int) -> RenewalStatus:
         return self.renewal_case(renewal_case_id).status
 
-    def posts(self) -> list[str]:
-        """The customer of each POST, in order."""
-        return [call.customer_id for call in self.platform.posts]
+    def post_requests(self) -> list[str]:
+        """The customer of each POST request, in order."""
+        return [call.customer_id for call in self.platform.post_requests]
 
-    def posts_for(self, customer: str) -> list[Call]:
-        return [call for call in self.platform.posts if call.customer_id == customer]
+    def post_requests_for(self, customer: str) -> list[Call]:
+        """Every POST request for this customer, with its times and its answer."""
+        return [call for call in self.platform.post_requests if call.customer_id == customer]
 
     def tariffs(self, customer: str = "C-1") -> list[str]:
         """The renewals that really exist on the Platform, even if GET doesn't show them yet."""

@@ -27,29 +27,29 @@ def test_201_the_contract_is_renewed_and_its_id_saved(night):
 
 def test_timeout_the_case_is_left_for_resolve_in_two_minutes(night):
     renewal_case_id = night.add_case()
-    night.platform.fail_next_posts("C-1", Fault.TIMEOUT_CREATED)
+    night.platform.fail_next_post_requests("C-1", Fault.TIMEOUT_CREATED)
 
     night.run_until(23, 1)
 
-    lost = night.platform.posts[0]
+    lost = night.platform.post_requests[0]
     assert night.status_of(renewal_case_id) is RenewalStatus.UNCERTAIN
     assert night.renewal_case(renewal_case_id).next_check_at == lost.ended_at + timedelta(minutes=2)
 
 
 def test_no_answer_at_all_we_hang_up_after_35_seconds(night):
     renewal_case_id = night.add_case()
-    night.platform.fail_next_posts("C-1", Fault.NEVER_ANSWERS)
+    night.platform.fail_next_post_requests("C-1", Fault.NEVER_ANSWERS)
 
     night.run_until(23, 1)
 
-    lost = night.platform.posts[0]
+    lost = night.platform.post_requests[0]
     assert lost.ended_at - lost.started_at == timedelta(seconds=35)
     assert night.status_of(renewal_case_id) is RenewalStatus.UNCERTAIN
 
 
 def test_5xx_the_contract_may_exist_so_resolve_looks_before_sending_again(night):
     renewal_case_id = night.add_case()
-    night.platform.fail_next_posts("C-1", Fault.ERROR_500)
+    night.platform.fail_next_post_requests("C-1", Fault.ERROR_500)
 
     night.run_until(2)
 
@@ -59,25 +59,25 @@ def test_5xx_the_contract_may_exist_so_resolve_looks_before_sending_again(night)
 
 def test_4xx_goes_to_a_person_and_is_not_repeated(night):
     renewal_case_id = night.add_case()
-    night.platform.fail_next_posts("C-1", Fault.REJECTED)
+    night.platform.fail_next_post_requests("C-1", Fault.REJECTED)
 
     night.run_until(2)
 
-    assert night.posts() == ["C-1"]
+    assert night.post_requests() == ["C-1"]
     assert night.status_of(renewal_case_id) is RenewalStatus.MANUAL_REVIEW
     assert night.renewal_case(renewal_case_id).status_reason is RenewalStatusReason.POST_REJECTED
 
 
 def test_429_created_nothing_so_it_goes_straight_back_to_the_queue(night):
     renewal_case_id, *_ = night.add_cases(20)
-    night.platform.fail_next_posts("C-1", Fault.THROTTLED)
+    night.platform.fail_next_post_requests("C-1", Fault.THROTTLED)
 
     first_pass, *_ = night.run_until(2)
 
     assert len(first_pass.calls) == 20  # the rest of the batch goes on
     outcomes = [attempt.outcome for attempt in night.renewal_case(renewal_case_id).send_attempts]
     assert outcomes == [SendOutcome.THROTTLED, SendOutcome.CREATED]
-    first, second = night.posts_for("C-1")
+    first, second = night.post_requests_for("C-1")
     assert second.started_at - first.ended_at < timedelta(seconds=15)  # in the next batch
 
 
@@ -97,11 +97,11 @@ def test_a_batch_only_ends_when_all_its_posts_have(night):
     """So between two batches nothing is in flight, and SENDING can only mean a crash."""
     night.add_cases(RENEWAL_BATCH_SIZE + 1)
     last_of_the_batch = f"C-{RENEWAL_BATCH_SIZE}"
-    night.platform.fail_next_posts(last_of_the_batch, Fault.TIMEOUT_CREATED)
+    night.platform.fail_next_post_requests(last_of_the_batch, Fault.TIMEOUT_CREATED)
 
     first, second, *_ = night.run_until(2)
 
-    lost = night.posts_for(last_of_the_batch)[0]
+    lost = night.post_requests_for(last_of_the_batch)[0]
     assert first.ended_at >= lost.ended_at
     assert second.started_at >= first.ended_at
 
@@ -115,7 +115,7 @@ def test_each_contract_goes_to_only_one_task(night):
 
     night.run_until(2)
 
-    assert Counter(night.posts()) == Counter(f"C-{n}" for n in range(1, 71))
+    assert Counter(night.post_requests()) == Counter(f"C-{n}" for n in range(1, 71))
     assert {night.status_of(renewal_case_id) for renewal_case_id in renewal_case_ids} == {
         RenewalStatus.RENEWED
     }
@@ -123,7 +123,7 @@ def test_each_contract_goes_to_only_one_task(night):
 
 def test_a_timeout_only_holds_up_its_own_task(night):
     night.add_cases(RENEWAL_BATCH_SIZE)
-    night.platform.fail_next_posts("C-1", Fault.TIMEOUT_CREATED)
+    night.platform.fail_next_post_requests("C-1", Fault.TIMEOUT_CREATED)
 
     first_pass = night.run_until(2)[0]
 
@@ -162,5 +162,5 @@ def test_the_deadline_is_checked_before_every_post_not_once_per_batch(night):
     night.run_until(2)
 
     # The batch starts in time, but only the POSTs of that last second can leave.
-    assert len(night.posts()) == REQUESTS_PER_SECOND
+    assert len(night.post_requests()) == REQUESTS_PER_SECOND
     assert night.status_of(renewal_case_ids[-1]) is RenewalStatus.APPROVED
