@@ -61,7 +61,7 @@
 
             </li>
             <li>
-                    <a class="class" href="#NoClearAnswer">NoClearAnswer</a>
+                    <a class="class" href="#TimedOut">TimedOut</a>
                             <ul class="memberlist">
                 </ul>
 
@@ -138,16 +138,16 @@
 </span><span id="L-20"><a href="#L-20"><span class="linenos">20</span></a><span class="w">    </span><span class="sd">"""A call that did not succeed."""</span>
 </span><span id="L-21"><a href="#L-21"><span class="linenos">21</span></a>
 </span><span id="L-22"><a href="#L-22"><span class="linenos">22</span></a>
-</span><span id="L-23"><a href="#L-23"><span class="linenos">23</span></a><span class="k">class</span><span class="w"> </span><span class="nc">NoClearAnswer</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
-</span><span id="L-24"><a href="#L-24"><span class="linenos">24</span></a><span class="w">    </span><span class="sd">"""Timeout, dropped connection or 5xx. A POST may still have worked."""</span>
+</span><span id="L-23"><a href="#L-23"><span class="linenos">23</span></a><span class="k">class</span><span class="w"> </span><span class="nc">TimedOut</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
+</span><span id="L-24"><a href="#L-24"><span class="linenos">24</span></a><span class="w">    </span><span class="sd">"""A 408, a 504, or no answer before we hang up. A POST may still have created the contract."""</span>
 </span><span id="L-25"><a href="#L-25"><span class="linenos">25</span></a>
 </span><span id="L-26"><a href="#L-26"><span class="linenos">26</span></a>
 </span><span id="L-27"><a href="#L-27"><span class="linenos">27</span></a><span class="k">class</span><span class="w"> </span><span class="nc">Rejected</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
-</span><span id="L-28"><a href="#L-28"><span class="linenos">28</span></a><span class="w">    </span><span class="sd">"""4xx, except 429. The Platform refused the request, so nothing was created."""</span>
+</span><span id="L-28"><a href="#L-28"><span class="linenos">28</span></a><span class="w">    </span><span class="sd">"""Any other 4xx. The Platform refused the request, so nothing was created."""</span>
 </span><span id="L-29"><a href="#L-29"><span class="linenos">29</span></a>
 </span><span id="L-30"><a href="#L-30"><span class="linenos">30</span></a>
 </span><span id="L-31"><a href="#L-31"><span class="linenos">31</span></a><span class="k">class</span><span class="w"> </span><span class="nc">Throttled</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
-</span><span id="L-32"><a href="#L-32"><span class="linenos">32</span></a><span class="w">    </span><span class="sd">"""429. The Platform did not process the request."""</span>
+</span><span id="L-32"><a href="#L-32"><span class="linenos">32</span></a><span class="w">    </span><span class="sd">"""429. The gateway refused the request, so it never reached the Platform."""</span>
 </span><span id="L-33"><a href="#L-33"><span class="linenos">33</span></a>
 </span><span id="L-34"><a href="#L-34"><span class="linenos">34</span></a>
 </span><span id="L-35"><a href="#L-35"><span class="linenos">35</span></a><span class="k">class</span><span class="w"> </span><span class="nc">Platform</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
@@ -281,23 +281,23 @@
 
 
                 </section>
-                <section id="NoClearAnswer">
-                            <input id="NoClearAnswer-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
+                <section id="TimedOut">
+                            <input id="TimedOut-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
 <div class="attr class">
             
     <span class="def">class</span>
-    <span class="name">NoClearAnswer</span><wbr>(<span class="base"><a href="#PlatformError">PlatformError</a></span>):
+    <span class="name">TimedOut</span><wbr>(<span class="base"><a href="#PlatformError">PlatformError</a></span>):
 
-                <label class="view-source-button" for="NoClearAnswer-view-source"><span>View Source</span></label>
+                <label class="view-source-button" for="TimedOut-view-source"><span>View Source</span></label>
 
     </div>
-    <a class="headerlink" href="#NoClearAnswer"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="NoClearAnswer-24"><a href="#NoClearAnswer-24"><span class="linenos">24</span></a><span class="k">class</span><span class="w"> </span><span class="nc">NoClearAnswer</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
-</span><span id="NoClearAnswer-25"><a href="#NoClearAnswer-25"><span class="linenos">25</span></a><span class="w">    </span><span class="sd">"""Timeout, dropped connection or 5xx. A POST may still have worked."""</span>
+    <a class="headerlink" href="#TimedOut"></a>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="TimedOut-24"><a href="#TimedOut-24"><span class="linenos">24</span></a><span class="k">class</span><span class="w"> </span><span class="nc">TimedOut</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
+</span><span id="TimedOut-25"><a href="#TimedOut-25"><span class="linenos">25</span></a><span class="w">    </span><span class="sd">"""A 408, a 504, or no answer before we hang up. A POST may still have created the contract."""</span>
 </span></pre></div>
 
 
-            <div class="docstring"><p>Timeout, dropped connection or 5xx. A POST may still have worked.</p>
+            <div class="docstring"><p>A 408, a 504, or no answer before we hang up. A POST may still have created the contract.</p>
 </div>
 
 
@@ -314,11 +314,11 @@
     </div>
     <a class="headerlink" href="#Rejected"></a>
             <div class="pdoc-code codehilite"><pre><span></span><span id="Rejected-28"><a href="#Rejected-28"><span class="linenos">28</span></a><span class="k">class</span><span class="w"> </span><span class="nc">Rejected</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
-</span><span id="Rejected-29"><a href="#Rejected-29"><span class="linenos">29</span></a><span class="w">    </span><span class="sd">"""4xx, except 429. The Platform refused the request, so nothing was created."""</span>
+</span><span id="Rejected-29"><a href="#Rejected-29"><span class="linenos">29</span></a><span class="w">    </span><span class="sd">"""Any other 4xx. The Platform refused the request, so nothing was created."""</span>
 </span></pre></div>
 
 
-            <div class="docstring"><p>4xx, except 429. The Platform refused the request, so nothing was created.</p>
+            <div class="docstring"><p>Any other 4xx. The Platform refused the request, so nothing was created.</p>
 </div>
 
 
@@ -335,12 +335,12 @@
     </div>
     <a class="headerlink" href="#Throttled"></a>
             <div class="pdoc-code codehilite"><pre><span></span><span id="Throttled-32"><a href="#Throttled-32"><span class="linenos">32</span></a><span class="k">class</span><span class="w"> </span><span class="nc">Throttled</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
-</span><span id="Throttled-33"><a href="#Throttled-33"><span class="linenos">33</span></a><span class="w">    </span><span class="sd">"""429. The Platform did not process the request."""</span>
+</span><span id="Throttled-33"><a href="#Throttled-33"><span class="linenos">33</span></a><span class="w">    </span><span class="sd">"""429. The gateway refused the request, so it never reached the Platform."""</span>
 </span></pre></div>
 
 
             <div class="docstring"><ol start="429">
-<li>The Platform did not process the request.</li>
+<li>The gateway refused the request, so it never reached the Platform.</li>
 </ol>
 </div>
 

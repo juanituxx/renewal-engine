@@ -173,7 +173,7 @@
 </span><span id="RenewalStatus-18"><a href="#RenewalStatus-18"><span class="linenos">18</span></a>    <span class="n">RENEWED</span> <span class="o">=</span> <span class="s2">"RENEWED"</span>  <span class="c1"># the renewal contract exists</span>
 </span><span id="RenewalStatus-19"><a href="#RenewalStatus-19"><span class="linenos">19</span></a>    <span class="n">NOTIFIED</span> <span class="o">=</span> <span class="s2">"NOTIFIED"</span>  <span class="c1"># and the customer has been told</span>
 </span><span id="RenewalStatus-20"><a href="#RenewalStatus-20"><span class="linenos">20</span></a>    <span class="n">EXPIRED</span> <span class="o">=</span> <span class="s2">"EXPIRED"</span>  <span class="c1"># our tariff was not applied</span>
-</span><span id="RenewalStatus-21"><a href="#RenewalStatus-21"><span class="linenos">21</span></a>    <span class="n">MANUAL_REVIEW</span> <span class="o">=</span> <span class="s2">"MANUAL_REVIEW"</span>  <span class="c1"># a person has to look</span>
+</span><span id="RenewalStatus-21"><a href="#RenewalStatus-21"><span class="linenos">21</span></a>    <span class="n">MANUAL_REVIEW</span> <span class="o">=</span> <span class="s2">"MANUAL_REVIEW"</span>  <span class="c1"># a person has to look: no step moves it on</span>
 </span><span id="RenewalStatus-22"><a href="#RenewalStatus-22"><span class="linenos">22</span></a>    <span class="n">CANCELLED</span> <span class="o">=</span> <span class="s2">"CANCELLED"</span>  <span class="c1"># only if customers can cancel, and we assume that they can't</span>
 </span></pre></div>
 
@@ -321,10 +321,10 @@
 </span><span id="RenewalStatusReason-14"><a href="#RenewalStatusReason-14"><span class="linenos">14</span></a>    <span class="n">NO_TARIFF</span> <span class="o">=</span> <span class="s2">"NO_TARIFF"</span>  <span class="c1"># there was nothing to approve</span>
 </span><span id="RenewalStatusReason-15"><a href="#RenewalStatusReason-15"><span class="linenos">15</span></a>    <span class="n">NOT_APPROVED</span> <span class="o">=</span> <span class="s2">"NOT_APPROVED"</span>  <span class="c1"># Pricing didn't approve it by 01:55</span>
 </span><span id="RenewalStatusReason-16"><a href="#RenewalStatusReason-16"><span class="linenos">16</span></a>    <span class="n">NOT_SENT</span> <span class="o">=</span> <span class="s2">"NOT_SENT"</span>  <span class="c1"># approved, but there was no time to send it, or to send it again</span>
-</span><span id="RenewalStatusReason-17"><a href="#RenewalStatusReason-17"><span class="linenos">17</span></a>    <span class="n">DEFAULT_APPLIED</span> <span class="o">=</span> <span class="s2">"DEFAULT_APPLIED"</span>  <span class="c1"># our last POST got no answer and created nothing</span>
+</span><span id="RenewalStatusReason-17"><a href="#RenewalStatusReason-17"><span class="linenos">17</span></a>    <span class="n">DEFAULT_APPLIED</span> <span class="o">=</span> <span class="s2">"DEFAULT_APPLIED"</span>  <span class="c1"># our last POST timed out and created nothing</span>
 </span><span id="RenewalStatusReason-18"><a href="#RenewalStatusReason-18"><span class="linenos">18</span></a>
 </span><span id="RenewalStatusReason-19"><a href="#RenewalStatusReason-19"><span class="linenos">19</span></a>    <span class="c1"># MANUAL_REVIEW</span>
-</span><span id="RenewalStatusReason-20"><a href="#RenewalStatusReason-20"><span class="linenos">20</span></a>    <span class="n">POST_REJECTED</span> <span class="o">=</span> <span class="s2">"POST_REJECTED"</span>  <span class="c1"># a 4xx. The case keeps it if it ends as EXPIRED</span>
+</span><span id="RenewalStatusReason-20"><a href="#RenewalStatusReason-20"><span class="linenos">20</span></a>    <span class="n">POST_REJECTED</span> <span class="o">=</span> <span class="s2">"POST_REJECTED"</span>  <span class="c1"># the Platform refused it. The case stays here</span>
 </span><span id="RenewalStatusReason-21"><a href="#RenewalStatusReason-21"><span class="linenos">21</span></a>    <span class="n">NO_FOLLOW_ON</span> <span class="o">=</span> <span class="s2">"NO_FOLLOW_ON"</span>  <span class="c1"># no new contract by 08:00: the Platform's job failed</span>
 </span><span id="RenewalStatusReason-22"><a href="#RenewalStatusReason-22"><span class="linenos">22</span></a>
 </span><span id="RenewalStatusReason-23"><a href="#RenewalStatusReason-23"><span class="linenos">23</span></a>    <span class="c1"># MANUAL_REVIEW, but only if one of our assumptions is wrong</span>
@@ -462,8 +462,8 @@
 </span><span id="SendOutcome-8"><a href="#SendOutcome-8"><span class="linenos"> 8</span></a><span class="w">    </span><span class="sd">"""What we know about the POST. With no outcome, it is in flight or was interrupted."""</span>
 </span><span id="SendOutcome-9"><a href="#SendOutcome-9"><span class="linenos"> 9</span></a>
 </span><span id="SendOutcome-10"><a href="#SendOutcome-10"><span class="linenos">10</span></a>    <span class="n">CREATED</span> <span class="o">=</span> <span class="s2">"CREATED"</span>  <span class="c1"># 201</span>
-</span><span id="SendOutcome-11"><a href="#SendOutcome-11"><span class="linenos">11</span></a>    <span class="n">UNCERTAIN</span> <span class="o">=</span> <span class="s2">"UNCERTAIN"</span>  <span class="c1"># no answer, or 5xx: the contract may exist</span>
-</span><span id="SendOutcome-12"><a href="#SendOutcome-12"><span class="linenos">12</span></a>    <span class="n">REJECTED</span> <span class="o">=</span> <span class="s2">"REJECTED"</span>  <span class="c1"># 4xx, except 429</span>
+</span><span id="SendOutcome-11"><a href="#SendOutcome-11"><span class="linenos">11</span></a>    <span class="n">UNCERTAIN</span> <span class="o">=</span> <span class="s2">"UNCERTAIN"</span>  <span class="c1"># it timed out: the contract may exist</span>
+</span><span id="SendOutcome-12"><a href="#SendOutcome-12"><span class="linenos">12</span></a>    <span class="n">REJECTED</span> <span class="o">=</span> <span class="s2">"REJECTED"</span>  <span class="c1"># a 4xx, except 408 and 429</span>
 </span><span id="SendOutcome-13"><a href="#SendOutcome-13"><span class="linenos">13</span></a>    <span class="n">THROTTLED</span> <span class="o">=</span> <span class="s2">"THROTTLED"</span>  <span class="c1"># 429: nothing was created</span>
 </span></pre></div>
 
