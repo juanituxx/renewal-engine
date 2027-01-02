@@ -30,15 +30,3 @@ class Rejected(PlatformError):
 
 class Throttled(PlatformError):
     """429. The gateway refused the request, so it never reached the Platform."""
-
-
-class Platform(Protocol):
-    """The two calls that we use. The HTTP client that would implement them is not built."""
-
-    async def get_customer_contracts(self, customer_id: str) -> list[Contract]:
-        """GET /contracts?customer_id=…: every contract of the customer."""
-        ...
-
-    async def create_contract(self, customer_id: str, tariff_id: str, starts_on: date) -> str:
-        """POST /contracts: returns the ID of the new contract. Twice, it creates two."""
-        ...
