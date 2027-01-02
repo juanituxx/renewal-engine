@@ -45,10 +45,10 @@ sequenceDiagram
   P-->>R: there or not, now it is certain
 ```
 
-| 36 contracts created 10 minutes late | Last POST | Duplicates |
+| 40 contracts created 10 minutes late | Last POST | Duplicates |
 |---|---|---|
-| Still waiting 2 minutes | 23:47 | **36** |
-| Waiting 12 minutes | 23:53 | **0** |
+| Still waiting 2 minutes | 23:47 | **40** |
+| Waiting 12 minutes | 23:56 | **0** |
 
 Waiting costs almost nothing, because nobody stands still. **The price is paid at the end of the night.** From about X = 3, the 01:55 deadline would have to be earlier too, or a contract of ours could appear after the Platform's 02:00 job. With X = 10 it would be 01:45, and the last POST that can have a retry would leave at about 01:32 instead of 01:52.
 
@@ -75,16 +75,16 @@ flowchart LR
   K -- "from 02:00,<br/>every hour" --> S["Sync looks until<br/>the source contract ends"]
 ```
 
-The two minutes no longer prove anything, but they still avoid repeating what is already visible. In this variant Renew also looks before a retry, and only then: on a peak night a retry can wait for more than half an hour, and the contract may have appeared since Resolve looked. That night 79 POSTs time out: 36 create their contract late, and 43 never do.
+The two minutes no longer prove anything, but they still avoid repeating what is already visible. In this variant Renew also looks before a retry, and only then: on a peak night a retry can wait for more than half an hour, and the contract may have appeared since Resolve looked. That night 80 POSTs time out: 40 create their contract late, and 40 never do.
 
-| The 36 contracts appear | Retries | Customers with two contracts | Lost POSTs left on the default |
+| The 40 contracts appear | Retries | Customers with two contracts | Lost POSTs left on the default |
 |---|---|---|---|
-| 4 hours later, after the 02:00 job | None | 36: ours and the default | 43 |
-| | **One** | **36: both on the approved tariff** | **0** |
-| 1 hour later, before the job | None | 0 | 43 |
-| | **One** | **36** | **0** |
+| 4 hours later, after the 02:00 job | None | 40: ours and the default | 40 |
+| | **One** | **40: both on the approved tariff** | **0** |
+| 1 hour later, before the job | None | 0 | 40 |
+| | **One** | **40** | **0** |
 
-- **If they appear after 02:00, the retry adds no duplicates,** and those 43 customers get the approved tariff.
+- **If they appear after 02:00, the retry adds no duplicates,** and the 40 whose contract never appears get the approved tariff.
 - **If they appear before, it does.** That is its cost. I accept it because a duplicate can be fixed: Sync finds it, and there is a month to cancel it. The default tariff stays.
 - **Why not more than one.** Each POST could end as one more contract. This is the most that a customer could have:
 
@@ -135,11 +135,11 @@ The batch is worked out from our limit, so there is only one number to change, `
 
 | Calls per second | Batch | Last POST |
 |---|---|---|
-| 0.5 | 25 | 01:29 |
-| 1 | 50 | 00:19 |
-| **2** | **100** | **23:45** |
-| 3 | 150 | 23:30 |
-| 4 | 200 | 23:25 |
+| 0.5 | 25 | 01:27 |
+| 1 | 50 | 00:21 |
+| **2** | **100** | **23:47** |
+| 3 | 150 | 23:34 |
+| 4 | 200 | 23:27 |
 
 - **A timeout waits about the same with any limit,** 186 to 203 seconds at most in this table, because a batch always lasts [about 50 seconds](DESIGN_DETAILS.md#why-batches-of-100).
 - **Resolve doesn't change.** It makes a few calls per pass, inside the same limit.
@@ -173,7 +173,7 @@ The half, the minute and the 0.25 are starting points, to be tuned with real tra
 - **The batch follows the rate.** It is worked out again in every pass, so that it still lasts about 50 seconds: 50 contracts with 1 call per second, and 25 with 0.5.
 - **The tasks don't change.** There is still one for each contract, and the limiter decides when each one leaves.
 
-If a peak night still didn't fit, I would start before 23:00. What isn't sent in time gets the default, as today. In theory a peak needs 4,000 POSTs in 175 minutes, about 0.4 calls per second. In the simulation, with its timeouts, 0.5 is enough: the last POST leaves at 01:29.
+If a peak night still didn't fit, I would start before 23:00. What isn't sent in time gets the default, as today. In theory a peak needs 4,000 POSTs in 175 minutes, about 0.4 calls per second. In the simulation, with its timeouts, 0.5 is enough: the last POST leaves at 01:27.
 
 ## 3. If customers can cancel
 
@@ -205,8 +205,8 @@ Renew sends without looking because, with our assumptions, there is nothing to s
 |---|---|---|
 | How | GET of the contracts that end on that date, 100 per page | GET of the customer's contracts |
 | Calls on a peak night | 40 more | 4,000 more |
-| Last POST | 23:46 | 00:26 |
-| With one call per second | 00:20 | 01:39 |
+| Last POST | 23:48 | 00:29 |
+| With one call per second | 00:23 | 01:38 |
 | Who cancelled before 23:00 | Seen, even if Discovery didn't run | Seen |
 | Who cancels during the night, before their POST | Not seen: the list is from 23:00. Asking for it again every 15 minutes helps, for 40 calls each time | Seen |
 | A renewal made by somebody else | **Not seen:** it ends on another date, so it isn't in the list | Seen |
@@ -222,11 +222,11 @@ Hardly anything changes. Each contract has its own task, so a slow call delays n
 
 | Seconds per call, in reality | Last POST |
 |---|---|
-| **2** | **23:45** |
-| 4 | 23:47 |
-| 8 | 23:52 |
-| 15 | 00:00 |
-| 28 | 00:17 |
+| **2** | **23:47** |
+| 4 | 23:49 |
+| 8 | 23:55 |
+| 15 | 00:03 |
+| 28 | 00:21 |
 
 All 4,000 are renewed in every one. Slower than that they would be timeouts, because we assume that the Platform gives up after 30 seconds. What grows is the number of POSTs open at once: with 15 seconds per call, about 30.
 
@@ -234,15 +234,28 @@ All 4,000 are renewed in every one. Slower than that they would be timeouts, bec
 
 | Contracts in one night | Starts | Last POST | Time left until 01:55 |
 |---|---|---|---|
-| **4,000, today's peak** | 23:00 | 23:45 | 2 h 10 min |
-| 8,000 | 23:00 | 00:28 | 1 h 27 min |
-| 10,000 | 23:00 | 00:52 | 1 h 3 min |
-| 13,000 | 23:00 | 01:23 | 32 min |
-| 15,000 | 23:00 | 01:45 | 10 min: about the maximum |
-| 16,000 | 22:00 | 00:55 | 1 h |
-| 16,000, with 4 calls per second | 23:00 | 00:40 | 1 h 15 min |
+| 550, an average night | 23:00 | 23:08 | 2 h 47 min |
+| **4,000, today's peak** | 23:00 | 23:47 | 2 h 8 min |
+| 8,000 | 23:00 | 00:30 | 1 h 25 min |
+| 10,000 | 23:00 | 00:53 | 1 h 2 min |
+| 13,000 | 23:00 | 01:25 | 30 min |
+| 15,000 | 23:00 | 01:48 | 7 min: about the maximum |
+| 16,000 | 22:00 | 01:00 | 55 min |
+| 16,000, with 4 calls per second | 23:00 | 00:41 | 1 h 14 min |
 
-**I would act at about 10,000,** while there is still time to recover from an outage. In this order:
+What matters is how much room is left when something goes wrong. This is the last POST, or how many contracts are not renewed or not known at 02:00, with `python simulate.py --volumes`:
+
+| What goes wrong | 550 | 4,000 | 8,000 | 12,000 |
+|---|---|---|---|---|
+| Nothing else | 23:08 | 23:47 | 00:30 | 01:14 |
+| One in four gets a 429 | 23:08 | 23:57 | 00:47 | 01:43 |
+| All of them get a 429 | 23:12 | 00:20 | 01:37 | 5,093 left |
+| One in ten times out | 23:10 | 23:58 | 00:55 | 01:51 |
+| The Platform down for an hour, from 23:00 | 00:11 | 00:49 | 01:33 | 1,924 left |
+| The Platform down for two hours | 01:11 | 01:49 | 3,261 left | 7,170 left |
+| One in four a 429, one in ten times out and one in twenty a 500 | 23:13 | 00:16 | 01:26 | 2,927 left |
+
+**I would act at about 10,000,** while there is still time to recover from an outage: with 10,000, one of 50 minutes fits, and after one of an hour 2 contracts are still in doubt at 02:00. In this order:
 
 ```mermaid
 flowchart LR

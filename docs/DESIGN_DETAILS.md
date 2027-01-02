@@ -191,7 +191,7 @@ A normal renewal takes one call, because Resolve only looks when there is a doub
 | 23:02:57 | Renew | In the same pass, sends the second POST |
 | 23:02:59 | Renew | 201: `RENEWED` |
 
-On a peak night, 79 of the first 4,000 POSTs time out: each contract has a 2% chance, so it isn't exactly 80. Resolve finds 36 of them. The other 43 are sent again, when all the rest have been sent once.
+On a peak night, 80 of the first 4,000 POSTs time out, the 2% of the brief. Resolve finds 40 of them, because we assume that half create the contract. The other 40 are sent again, when all the rest have been sent once.
 
 ### Why two steps and not one
 
@@ -201,7 +201,7 @@ They could be one. I keep them apart because they answer different questions: Re
 - What had worked is closed in about three minutes, and never goes back to the queue.
 - If the Platform behaves differently, Resolve changes, and not the way Renew sends.
 
-What matters more is that nobody stands waiting. If Renew waited two minutes and retried by itself, its task would keep the whole batch open. I tried it with a temporary change that isn't included: a peak night ended at 00:49 instead of 23:45. The wait would also be lost in a crash, while `UNCERTAIN` is saved.
+What matters more is that nobody stands waiting. If Renew waited two minutes and retried by itself, its task would keep the whole batch open. I tried it with a temporary change that isn't included: a peak night ended at 00:55 instead of 23:47. The wait would also be lost in a crash, while `UNCERTAIN` is saved.
 
 As a single step it would look like this, with the same calls:
 
@@ -249,14 +249,29 @@ C-12               ====
 
 **The contract goes straight back to the queue.** The 429 comes from the company's gateway, so the POST never reached the Platform and nothing was created. It isn't about that contract either: the gateway would have refused any other at that moment. So it doesn't wait, and it goes behind the ones sent fewer times. `send_attempts` keeps the 429 as `THROTTLED`.
 
-**We keep trying, always at 2 calls per second.** A refused POST costs nothing, and trying again is how we get the turns that are free. These are peak nights of 4,000, with temporary changes that aren't included:
+**We keep trying, always at 2 calls per second.** A refused POST creates nothing, and trying again is how we get the turns that are free. It only takes one of our turns, so the time to send a night can be calculated:
+
+**(contracts + 429s) ÷ 2** seconds
+
+| 429s | Calculated, only sending | Simulated, the whole night | Last POST |
+|---|---|---|---|
+| None | 33 minutes | 47 minutes | 23:47 |
+| 400 | 37 minutes | 51 minutes | 23:51 |
+| 1,000 | 42 minutes | 57 minutes | 23:57 |
+| 4,000 | 67 minutes | 80 minutes | 00:20 |
+| 12,000 | 133 minutes | 147 minutes | 01:27 |
+| 16,000 | 167 minutes | Doesn't fit | 237 not sent |
+
+The simulated night goes from 23:00 to the last POST. The difference is what the batches add: each one waits for its last contract, and then Resolve looks. `python simulate.py --throttled 1000` shows one of them. The night is 175 minutes long, so a peak fits with up to about three 429s for each contract.
+
+In real life they wouldn't come evenly. These are peak nights with temporary changes that aren't included:
 
 | The gateway | 429s | Last POST |
 |---|---|---|
-| Has room | 0 | 23:45 |
-| The other applications use 4.5 to 4.8 of the 5 calls, all night | Up to 2,852 | By 00:10 |
-| Refuses everything for an hour, from 23:10 | 7,027 | 00:45 |
-| Refuses everything for two hours | 14,088 | 01:44 |
+| Has room | 0 | 23:47 |
+| The other applications use 4.5 to 4.8 of the 5 calls, all night | Up to 3,526 | By 00:19 |
+| Refuses everything for an hour, from 23:10 | 7,106 | 00:47 |
+| Refuses everything for two hours | 14,211 | 01:47 |
 
 All 4,000 are renewed in every one, and there are no duplicates. The cost is for the others: when the gateway is almost full, some of the turns that we get would have been theirs. That is why we stop at 2.
 
@@ -287,14 +302,14 @@ At the start of each pass, before Renew sends the next batch, it takes tonight's
 | 429, or any other 4xx | The same as the first row. Somebody answered, so the Platform may be working |
 
 - **Why together.** On a normal peak night there are about two in each pass, and it makes no difference. When the Platform comes back after an outage there can be 200, and the night may be about to end.
-- **Why one first.** Without it, Renew would go on sending while nothing works, and every POST would be one more doubt. I tried it with the Platform down for an hour, on a peak night: 1,181 POSTs timed out, instead of 96.
+- **Why one first.** Without it, Renew would go on sending while nothing works, and every POST would be one more doubt. I tried it with the Platform down for an hour from 23:10, on a peak night: 1,263 POSTs timed out, instead of 172.
 - **It isn't a circuit breaker.** Nothing is counted or saved: each pass asks again, with a call that we had to make anyway.
 
 What it doesn't see:
 
-- **An outage before there is anything to look at.** Renew sends one or two batches first. They all time out, and Resolve clears them up later.
-- **An outage of the POSTs alone.** If the GETs work, Renew goes on sending. With the POSTs failing from 23:00 to 01:00, 5,579 of them timed out, but all 4,000 contracts were renewed by 01:48.
-- **A single customer whose GET always fails.** Each time it goes first, that pass sends nothing. A peak night ended at 00:06 instead of 23:45.
+- **An outage before there is anything to look at.** Renew sends two batches first, or three if the answers are 500s that come at once. Resolve clears them up later.
+- **An outage of the POSTs alone.** If the GETs work, Renew goes on sending. With the POSTs failing from 23:00 to 01:00, 5,580 of them timed out, but all 4,000 contracts were renewed by 01:48.
+- **A single customer whose GET always fails.** Each time it goes first, that pass sends nothing. A peak night ended at 00:06 instead of 23:47.
 
 ## If the worker goes down
 
@@ -304,16 +319,16 @@ This is a peak night in which the worker stops at 23:20:13, in the middle of a b
 
 | Status when it stops | Cases | Back before 01:55 | Back after 01:55 |
 |---|---|---|---|
-| `RENEWED` | 1,773 | Nothing to do | Nothing to do |
-| `APPROVED`, not sent | 2,219 | Renew sends them | Close: `EXPIRED`, with the reason `NOT_SENT`. They get the default |
+| `RENEWED` | 1,823 | Nothing to do | Nothing to do |
+| `APPROVED`, not sent | 2,167 | Renew sends them | Close: `EXPIRED`, with the reason `NOT_SENT`. They get the default |
 | `UNCERTAIN`, timeouts waiting for Resolve | 4 | Resolve looks | Sync looks |
-| `SENDING`, POSTs in flight | 4 | Recover marks them `UNCERTAIN`, and Resolve looks | Recover marks them `UNCERTAIN`, and Sync looks |
+| `SENDING`, POSTs in flight | 6 | Recover marks them `UNCERTAIN`, and Resolve looks | Recover marks them `UNCERTAIN`, and Sync looks |
 
 - **Back before 01:55, the night goes on where it was.** All 4,000 are renewed if it is back by 01:25, with no duplicates.
 - **If it was down from 23:00,** Renew just starts late. A peak night fits if it is back by 01:05.
 - **Back after 01:55, no POST leaves,** whether it is 01:57 or the next morning.
-- **Close only expires the 2,219 that were never sent or were safely given back.** The other 8 may exist: here, 7 did and 1 didn't. Closing them too would tell 7 customers that they have the default when they have our tariff.
-- **Sync finds out about those 8,** from 02:00. If it sees our renewal, `RENEWED`. If it sees the default, `EXPIRED` with the reason `DEFAULT_APPLIED`.
+- **Close only expires the 2,167 that were never sent or were safely given back.** The other 10 may exist: here, 9 did and 1 didn't. Closing them too would tell 9 customers that they have the default when they have our tariff.
+- **Sync finds out about those 10,** from 02:00. If it sees our renewal, `RENEWED`. If it sees the default, `EXPIRED` with the reason `DEFAULT_APPLIED`.
 
 A POST that leaves after about 01:52 and times out ends the same way, without any crash: it is still `UNCERTAIN` at 01:55, and Sync finds out.
 
@@ -329,19 +344,19 @@ flowchart LR
   C -- "yes, it is there" --> E["RENEWED"]
 ```
 
-This is a peak night of 4,000 in which every call times out from 23:10, also with a temporary change. There are no duplicates in any of them:
+This is a peak night of 4,000 in which no call gets an answer from 23:00. There are no duplicates in any of them, and `python simulate.py --down 60` shows the second one:
 
 | Down for | Renewed | Last POST |
 |---|---|---|
-| 20 minutes | 4,000 | 00:05 |
-| 60 minutes | 4,000 | 00:45 |
-| 90 minutes | 4,000 | 01:15 |
-| 110 minutes | 4,000 | 01:35 |
-| Until after 01:55 | 872, before it went down | |
+| 30 minutes | 4,000 | 00:19 |
+| 60 minutes | 4,000 | 00:49 |
+| 90 minutes | 4,000 | 01:19 |
+| 120 minutes | 4,000 | 01:49 |
+| 150 minutes | 1,983 | 01:54 |
 
-- **We stop sending by ourselves.** Resolve [looks at one contract first](#resolve), and without a clear answer Renew doesn't send. So each pass is a single GET, every minute and a half. In the first hour of this outage only 17 POSTs time out because of it, the ones of the batch that was leaving.
+- **We stop sending by ourselves.** Resolve [looks at one contract first](#resolve), and without a clear answer Renew doesn't send. So each pass is a single GET, every minute and a half. Only 200 POSTs time out because of the outage, however long it is: the two batches that leave before there is anything to look at. If it starts later there are usually doubts already, and it is only the batch that was leaving: 92 POSTs, from 23:10.
 - **We notice that it is back in about a minute and a half,** the time between two passes. Then Resolve looks at all the doubts together, and Renew goes on.
-- **How late it can come back.** If it is down from 23:00, a peak fits if it is back by 01:00, with the last POST at 01:50. An average night of 550 fits if it is back by 01:40, by 01:51.
+- **How late it can come back.** If it is down from 23:00, a peak fits if it is back by 01:00, with the last POST at 01:49. An average night of 550 fits if it is back by 01:40, by 01:50.
 - **The weak point is an outage that ends later than that.** What there is no time to send, or to look at, gets the default.
 - **If the Platform is still down at 02:00,** its own job may not run either. Then there is no new contract by 08:00, and we alert.
 
@@ -360,7 +375,7 @@ This is a peak night of 4,000 in which every call times out from 23:10, also wit
 
 | Order | Never sent, not even once | Renewed |
 |---|---|---|
-| By arrival | 3,719 | 79 |
+| By arrival | 3,719 | 80 |
 | The ones sent fewer times first | 0 | 3,800 |
 
 Without the priority, those 200 come back every few minutes and go ahead of the contracts that are still waiting for their first POST.
@@ -416,16 +431,16 @@ We choose two numbers: 2 calls per second, which is [our own limit](#the-rate-li
 
 **The batch decides how often the worker stops to look at what is in doubt.** With all 4,000 contracts in a single batch, Resolve couldn't look at any of them for 33 minutes.
 
-On a normal night that wouldn't matter: it would even end 10 minutes earlier. **The batch is for the nights when the Platform goes down.** This is a peak night with each size, first a normal one, and then with the Platform down from 23:00 to 01:00:
+On a normal night that wouldn't matter: it would even end 11 minutes earlier. **The batch is for the nights when the Platform goes down.** This is a peak night with each size, first a normal one, and then with the Platform down from 23:00 to 01:00. "Renewed" are the contracts that exist at 02:00:
 
 | Batch size | Last POST | Longest wait from a timeout to its check | Platform down: renewed | Platform down: timeouts |
 |---|---|---|---|---|
-| 20 | 00:09 | 160 s | 3,126 | 140 |
-| 50 | 23:52 | 174 s | 3,998 | 229 |
-| **100** | **23:45** | **198 s** | **4,000, by 01:50** | **279** |
-| 200 | 23:39 | 250 s | 4,000, by 01:46 | 479 |
-| 400 | 23:37 | 348 s | 4,000, by 01:43 | 479 |
-| 4,000, all at once | 23:35 | 1,978 s, about 33 minutes | 2,468 | 4,050 |
+| 20 | 00:10 | 160 s | 3,185 | 144 |
+| 50 | 23:55 | 170 s | 3,985 | 230 |
+| **100** | **23:47** | **198 s** | **4,000, by 01:49** | **280** |
+| 200 | 23:42 | 240 s | 4,000, by 01:45 | 480 |
+| 400 | 23:39 | 351 s | 4,000, by 01:43 | 480 |
+| 4,000, all at once | 23:36 | 1,980 s, about 33 minutes | 2,471 | 4,049 |
 
 - **Large batches leave too many doubts.** Resolve only notices that nothing works when the batch ends. With all of them at once, Renew sends the 4,000 for nothing, every one is a contract that Resolve has to look at, and the night ends before it finishes.
 - **Small batches lose time.** Each one waits for its last contract before the next one starts.
@@ -436,7 +451,7 @@ Two more things depend on the batch:
 - **When it ends, nothing is being sent.** So a contract still marked `SENDING` can only have been left by a crash.
 - **It is the most POSTs that can be open at once.** There are 8 on a normal peak night, and about 60 with the Platform down.
 
-`python simulate.py --compare` shows a normal night with four of these sizes. The outage is a temporary change that isn't included.
+To see one of these nights: `python simulate.py --batch-size 20`, and with the Platform down, `python simulate.py --batch-size 20 --down 120`.
 
 ### Why one task for each contract
 
@@ -444,10 +459,10 @@ The rate limit decides when each POST leaves, so nobody has to choose a number o
 
 | Seconds per call | 4 tasks, last POST | One per contract, last POST |
 |---|---|---|
-| 2 | 23:50 | **23:45** |
-| 4 | 00:24 | **23:47** |
-| 8 | 01:33 | **23:52** |
-| 10 | 01:55, and 293 not sent | **23:54** |
+| 2 | 23:52 | **23:47** |
+| 4 | 00:25 | **23:49** |
+| 8 | 01:34 | **23:55** |
+| 10 | 01:55, and 277 not sent | **23:56** |
 
 What we pay is more POSTs open at once. If the Platform goes down, more contracts are left in doubt, and Resolve has to look at them.
 
@@ -455,7 +470,7 @@ What we pay is more POSTs open at once. If the Platform goes down, more contract
 
 I assume that the Platform gives up after 30, with a 408 or a 504. We wait a little longer, to hear it. If there is still no answer, we hang up.
 
-**Hanging up doesn't cancel the POST.** The Platform may have created the contract and gone down before answering. So our own timeout also leaves the contract `UNCERTAIN`. I tried sending it back to the queue at once, as after a 429, on a peak night in which the 36 contracts created without an answer end in this way: **36 duplicates**.
+**Hanging up doesn't cancel the POST.** The Platform may have created the contract and gone down before answering. So our own timeout also leaves the contract `UNCERTAIN`. I tried sending it back to the queue at once, as after a 429, on a peak night in which the 40 contracts created without an answer end in this way: **40 duplicates**.
 
 ## The hours: 23:00 to 01:55
 
@@ -466,7 +481,7 @@ Diagram: [the day, hour by hour](diagrams/night.md).
 
 ### Why these hours
 
-**23:00 is as late as we can start comfortably.** Pricing has the whole day to decide, and a peak night ends at 23:45. The two hours left are for an outage, or for a gateway with no room. Starting at midnight would also fit, ending at 00:45, but with half the room.
+**23:00 is as late as we can start comfortably.** Pricing has the whole day to decide, and a peak night ends at 23:47. The two hours left are for an outage, or for a gateway with no room. Starting at midnight would also fit, ending at 00:47, but with half the room.
 
 **01:55 is a calculation plus a margin.** The Platform applies its default at 02:00 to every customer without a renewal. If ours exists but its job can't see it yet, the customer gets both, and only a ticket can undo it. This is the worst case for the last POST:
 
@@ -490,7 +505,7 @@ Every pass asks again for tonight's `APPROVED` cases, so nobody has to tell the 
 | From 01:55 | Nothing | At 02:00 Close moves the case to `EXPIRED`, with the reason `NOT_APPROVED` |
 
 - **From 23:00 an approved tariff can't change.** Renew may already have that case in its batch. The old tariff would not be sent, because every save checks that nobody else has changed the case. But that check would stop the pass halfway, so the API has to refuse the change first.
-- **It is for a few late approvals.** The simulation sends about 90 contracts per minute, so 1,000 approved at 01:45 would not fit.
+- **It is for a few late approvals.** The simulation sends about 85 contracts per minute, so 1,000 approved at 01:45 would not fit.
 
 ### The business date changes at 02:00
 
@@ -509,13 +524,13 @@ One limiter in [rate_limit.py](../renewals/platform/rate_limit.py) spaces out al
 
 | Calls per second | **POST only (chosen)** | List of contracts ending, then POSTs | GET of each customer, then its POST |
 |---|---|---|---|
-| 4 | 23:25 | 23:27 | 23:48 |
-| 3 | 23:30 | 23:31 | 00:01 |
-| **2 (chosen)** | **23:45** | 23:46 | 00:26 |
-| 1 | 00:19 | 00:20 | 01:39 |
-| 0.5 | 01:29 | 01:30 | 1,621 not sent |
+| 4 | 23:27 | 23:28 | 23:51 |
+| 3 | 23:34 | 23:35 | 00:04 |
+| **2 (chosen)** | **23:47** | 23:48 | 00:29 |
+| 1 | 00:21 | 00:23 | 01:38 |
+| 0.5 | 01:27 | 01:29 | 1,604 not sent |
 
-With one call per second a peak night still ends an hour and a half before the deadline, because we don't look before sending. An average night has 550 contracts, and even with one call per second it ends at 23:14.
+With one call per second a peak night still ends an hour and a half before the deadline, because we don't look before sending. An average night has 550 contracts, and even with one call per second it ends at 23:12.
 
 ## Deployment
 

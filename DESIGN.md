@@ -79,7 +79,7 @@ Each contract has its own task. It waits for its turn in our rate limit, checks 
 
 **We chose the 2 minutes:** one for the contract to appear and one of margin. After a 429 there is no wait.
 
-**A simulated peak night:** 4,000 contracts, the last POST at 23:45. 79 time out: 36 are found and 43 sent again. No duplicates.
+**A simulated peak night:** 4,000 contracts, the last POST at 23:47. 80 time out: 40 are found and 40 sent again. No duplicates.
 
 | Number | Value | Where it comes from |
 |---|---|---|
@@ -92,11 +92,11 @@ Each contract has its own task. It waits for its turn in our rate limit, checks 
 
 | If… | What changes |
 |---|---|
-| We take another limit | One number. With 1 call per second: batches of 50, and a peak ends at 00:19. With 0.5, at 01:29 |
-| The others are busy | We keep trying. If they use 4.5 of the 5, a peak ends by 00:10. Only a reserved quota can promise it ([more](docs/ALTERNATIVES.md#three-ways-to-share-the-limit)) |
-| Calls are slower | Almost nothing, because no contract waits for another: with 15 seconds per call, a peak ends at 00:00 |
+| We take another limit | One number. With 1 call per second: batches of 50, and a peak ends at 00:21. With 0.5, at 01:27 |
+| The others are busy | We keep trying. If they use 4.5 of the 5, a peak ends by 00:05. Only a reserved quota can promise it ([more](docs/ALTERNATIVES.md#three-ways-to-share-the-limit)) |
+| Calls are slower | Almost nothing, because no contract waits for another: with 15 seconds per call, a peak ends at 00:03 |
 | Volume grows | About 15,000 fit. At 10,000 we start at 22:00, and then ask for a higher limit |
-| Customers can cancel | Discovery sees it, until its last look. Later, a ticket. Or a GET before each POST: 00:26 |
+| Customers can cancel | Discovery sees it, until its last look. Later, a ticket. Or a GET before each POST: 00:29 |
 | Somebody&nbsp;else&nbsp;renews | The same GET before each POST: twice the calls, in batches of 50 |
 
 ## 4. What we'd leave out of the first version, and why

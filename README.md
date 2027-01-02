@@ -101,7 +101,9 @@ Run them from the folder of the repository, with the environment active.
 | `pytest` | **Checks** that everything works, with 29 tests | A minute |
 | `python simulate.py --one-batch` | **Shows** one batch from the inside, and what happens to its timeouts and its 429 | A second |
 | `python simulate.py` | **Shows** a peak night of 4,000 contracts, pass by pass | About 10 seconds |
-| `python simulate.py --compare` | **Shows** the two numbers that we choose: batches of 100, and 2 calls per second | A minute |
+| `python simulate.py --down 60` | **Shows** the same night when something goes wrong: 429s, timeouts, 500s or an outage, [alone or together](#make-things-go-wrong) | About 10 seconds |
+| `python simulate.py --compare` | **Shows** 19 nights in a table, with more and more things going wrong. Also with [other volumes](#python-simulatepy---compare) | About a minute |
+| `python simulate.py --volumes` | **Shows** when the night ends with 550, 4,000, 8,000 and 12,000 contracts | About two minutes |
 
 The simulation runs the real worker from 23:00 to 02:00. It never says if something is right or wrong: that is what the tests are for.
 
@@ -149,57 +151,128 @@ C-21: timeout, and it was not created
 
 ```
                           Resolve                     Renew
-  Pass  Starts    Lasts   checks  found  to retry     batch  renewed  timeouts
-     1  23:00:00   74 s        0      0         0       100       96         4
-     2  23:01:14   77 s        0      0         0       100       97         3
-     3  23:02:31   66 s        0      0         0       100       98         2
-     4  23:03:37   72 s        4      2         2       100       98         2
-     5  23:04:49   78 s        3      2         1       100       97         3
+  Pass  Starts    Lasts   checks  found  to retry     batch  renewed  in doubt  429
+     1  23:00:00   76 s        0      0         0       100       96         4    0
+     2  23:01:15   52 s        0      0         0       100       96         4    0
+     3  23:02:07   59 s        0      0         0       100       99         1    0
+     4  23:03:06   76 s        2      1         1       100       99         1    0
+     5  23:04:22   77 s        6      4         2       100       97         3    0
      …
-Last POST at 23:44:47. At 02:00:
+Last POST at 23:46:56. At 02:00:
   RENEWED        4000
 
-Contracts whose first POST timed out: 79
-   36 sent once
-   43 sent again, after Resolve had looked and not found them
+Contracts that were resolved (uncertain): 80
+   40 not sent again
+   40 sent again, after Resolve had looked and not found them
     0 duplicates
-Longest wait from a timeout to its check: 198 s
+Longest wait until Resolve looked at one: 198 s
 ```
 
-**Why 79 timeouts, and not 80.** Each contract has a 2% chance of a timeout, so 80 is the average and not a fixed number. With `--seed 1`, the default, it is 79 and always the same ones. Other seeds give more or fewer.
+**Why 80 timeouts.** They are 2% of 4,000, as the brief says, and we assume that half of them create the contract. `--seed` decides which renewals they are: always the same ones with the same number.
 
 ### `python simulate.py --compare`
 
-**The two numbers that we choose: the batch and the calls per second.** The same night, changing one of them:
+**How much can go wrong before some contracts get the default.** Each row is a whole night:
 
 ```
-The same night, 4000 contracts, 2 s per call
+4000 contracts, 2 s per call
 
-  Batch size  Last POST  Not sent  Longest wait from a timeout to its check
-          20   00:08:36         0       160 s
-         100   23:44:47         0       198 s
-         400   23:36:51         0       348 s
-        4000   23:34:37         0      1978 s
+What goes wrong                      What happens
+                                                    Not    Not                                             To
+  429  timeout   500   422     down  Last POST  renewed  known  Resolved  Rejected  POSTs  Requests  Platform
+    -       80     -     -        -   23:46:56        0      0        80         0   4040      4120      4120
+  400       80     -     -        -   23:51:09        0      0        80         0   4440      4520      4120
+ 1000       80     -     -        -   23:56:30        0      0        80         0   5040      5120      4120
+ 4000       80     -     -        -   00:20:16        0      0        80         0   8040      8120      4120
+12000       80     -     -        -   01:26:56        0      0        80         0  16040     16120      4120
+16000       80     -     -        -   01:54:59      237      7        69         0  19800     19869      3869
+    -      400     -     -        -   23:58:05        0      0       400         0   4200      4600      4600
+    -      800     -     -        -   00:03:53        0      0       800         0   4400      5200      5200
+    -     2000     -     -        -   00:19:58        0      0      2000         0   5000      7000      7000
+    -       80   400     -        -   23:50:40        0      0       480         0   4240      4720      4720
+    -       80     -    40        -   23:46:56        0      0        80        40   4040      4120      4120
+    -       80     -     -   60 min   00:48:48        0      0       272         0   4240      4559      4559
+    -       80     -     -  120 min   01:48:48        0      0       272         0   4240      4599      4599
+    -       80     -     -  150 min   01:54:48     2016      3       232         0   2200      2531      2531
 
-  Calls per second  Batch  Last POST  Not sent
-                 1     50   00:18:37         0
-                 2    100   23:44:47         0
-                 3    150   23:29:33         0
-                 4    200   23:25:15         0
+  400      400     -     -        -   00:05:17        0      0       400         0   4600      5000      4600
+ 1000      400   200     -        -   00:15:51        0      0       600         0   5300      5900      4900
+ 4000      800   400     -        -   00:42:16        0      0      1200         0   8600      9800      5800
+ 1000      400     -     -   60 min   01:15:08        0      0       572         0   5400      6039      5039
+ 1000      400   200    40   60 min   01:18:03        0      0       762        40   5500      6339      5339
+
+Duplicates, in the 19 nights together: 0
 ```
 
-- **The batch decides how often the worker stops to look at what is in doubt.** Small batches finish later, because each one waits for its last contract. Large ones leave the doubts open for longer. On a normal night all at once would also fit, but not with [the Platform down for two hours](docs/DESIGN_DETAILS.md#why-batches-of-100): that is why it is 100.
-- **The calls per second are our own limit.** With 4, the night ends 20 minutes earlier and the rest of the company has only 1 left. With 1 it still fits. The batch follows them, so that it always lasts about 50 seconds.
+**What goes wrong and what happens.** On the left, how many of the 4,000 renewals have each problem. They are [the options](#make-things-go-wrong), so any row can be repeated alone. On the right, how the night ends:
+
+| Column | What it counts at 02:00 |
+|---|---|
+| Not renewed | Not sent in time. They get the default |
+| Not known | Still in doubt: the last POST got no clear answer, and there was no time to look |
+| Rejected | The Platform rejected them, and they wait for a person |
+| Resolved | They were in doubt and no longer are. Most of them end up renewed |
+| Requests | All the ones we make, POST and GET |
+| To Platform | The ones that get past the gateway. A 429 never does |
+
+A contract that isn't in the first three is renewed.
+
+- **A 429 only takes one of our turns.** With one for each renewal we make 8,120 requests and the Platform still gets 4,120, as on a normal night. The peak ends at 00:20. It fits with up to about three for each, and [the calculation](docs/DESIGN_DETAILS.md#after-a-429) says why.
+- **A POST in doubt costs more:** a GET, and another POST if the contract isn't there. But no other contract waits for it, so even 2,000 timeouts fit.
+- **With the Platform down, what matters is when it is back.** A peak fits if it is by 01:00.
+- **A rejected contract isn't sent again.** Those 40 wait for a person.
+- **Several things at once add up.** Even 4,000 429s, 800 timeouts and 400 errors fit, by 00:42.
+
+**With any other volume:** `python simulate.py --compare --contracts 550`. Each row keeps its share of the contracts: 1,000 of 4,000 are a quarter, so with 550 they are 138. The minutes down don't change.
+
+### `python simulate.py --volumes`
+
+**An average night of 550, the peak of 4,000, and two and three times the peak.** The same problems with each of them. Here they are percentages, because each night has a different number of contracts:
+
+```
+The last POST of each night and, in brackets, how many contracts are not renewed or
+not known at 02:00
+
+What goes wrong                          550              4000              8000             12000
+Only the usual 2% of timeouts       23:07:33          23:46:56          00:30:20          01:14:24
+25% get a 429                       23:08:16          23:56:30          00:47:29          01:43:03
+All of them get a 429               23:12:21          00:20:16          01:37:00          01:54:59 (5093)
+10% time out                        23:10:19          23:58:05          00:54:50          01:51:19
+Down for one hour                   00:11:21          00:48:48          01:33:12          01:54:59 (1924)
+Down for two hours                  01:11:21          01:48:48          01:54:59 (3261)   01:54:59 (7170)
+25% a 429, 10% time out, 5% a 500   23:12:31          00:15:51          01:26:24          01:54:56 (2927)
+The same, and down for one hour     00:15:15          01:18:00          01:54:24 (2270)   01:54:59 (6298)
+
+Duplicates, in the 32 nights together: 0
+```
+
+- **An average night fits with any of these problems,** even with the Platform down for two hours.
+- **The peak is the limit for two hours down.** With twice as many contracts, one hour fits and two don't.
+- **Three times the peak doesn't fit after an outage,** or if all of them get a 429. That is why, [if the volume grows](docs/ALTERNATIVES.md#6-if-the-volume-grows), we would start earlier from about 10,000.
+
+For any other volume, `--contracts` goes with `--compare` and with a single night: `python simulate.py --contracts 10000 --down 50`.
 
 ### Other numbers
 
 | Option | What it changes | Example |
 |---|---|---|
-| `--calls-per-second 4` | Our limit. The batch follows it: 200 | Last POST at 23:25 |
-| `--contracts 8000` | The volume | Last POST at 00:28 |
-| `--response-time 4` | How long each call takes, in seconds | Last POST at 23:47 |
-| `--batch-size 20` | The batch, by hand | Last POST at 00:09 |
-| `--seed 2` | Which contracts time out | 93 timeouts |
+| `--calls-per-second 4` | Our limit. The batch follows it: 200 | Last POST at 23:27 |
+| `--contracts 8000` | The volume | Last POST at 00:30 |
+| `--response-time 4` | How long each call takes, in seconds | Last POST at 23:49 |
+| `--batch-size 20` | The batch, by hand. [Why it is 100](docs/DESIGN_DETAILS.md#why-batches-of-100) | Last POST at 00:10 |
+| `--seed 2` | Which contracts time out | Last POST at 23:45 |
+
+### Make things go wrong
+
+| Option | What it does | Example |
+|---|---|---|
+| `--throttled 1000` | 1,000 renewals get a 429 the first time. If there are more than contracts, some get several | Last POST at 23:57 |
+| `--timeouts 400` | 400 renewals time out the first time, instead of 2% of them. Half create the contract | Last POST at 23:58 |
+| `--errors 400` | 400 renewals get a 500 the first time. Half create the contract | Last POST at 23:51 |
+| `--rejected 40` | 40 renewals get a 422 | 40 contracts in `MANUAL_REVIEW` |
+| `--down 60` | No call gets an answer for 60 minutes, from 23:00 | Last POST at 00:49 |
+
+They can go together: `python simulate.py --throttled 1000 --timeouts 400 --errors 200` ends at 00:16. They don't change `--one-batch`.
 
 ## How the simulation is made
 
@@ -215,7 +288,7 @@ flowchart LR
   class W,C built
 ```
 
-- **The fake Platform,** in [fake_platform.py](simulation/fake_platform.py). A class with the two calls that we need, GET and POST, and no HTTP. It does what the brief says: two POSTs create two contracts, a new one takes a minute to appear, and a POST can time out with or without creating it. A test chooses what goes wrong: `fail_next_posts("C-1", Fault.TIMEOUT_CREATED)`.
+- **The fake Platform,** in [fake_platform.py](simulation/fake_platform.py). A class with the two calls that we need, GET and POST, and no HTTP. It does what the brief says: two POSTs create two contracts, a new one takes a minute to appear, and a POST can time out with or without creating it. A test chooses what goes wrong: `fail_next_post_requests("C-1", Fault.TIMEOUT_CREATED)`. The simulation is told how many, and draws which ones at random, always the same with the same `--seed`.
 - **The fake clock,** in [fake_clock.py](simulation/fake_clock.py). The code asks for the time in a single place, `clock.now()`, and the simulation replaces it while the night runs. When every task is waiting, asyncio would sleep until the next timer. Here, the clock jumps straight to that moment instead. So three hours take seconds, and the result is always the same.
 - **The repository is the real one, with SQLite.** The simulation saves the cases already approved, because the steps before Renew aren't built.
 - **The rate limit is not simulated.** [rate_limit.py](renewals/platform/rate_limit.py) is the code that would run in production. It is our own limit, and the gateway of the company has another one for everybody. It gives out one turn every half second, and each call waits for its own.
