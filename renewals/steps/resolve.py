@@ -1,4 +1,4 @@
-"""Step 4. Resolve: find out what happened to the POSTs that got no clear answer.
+"""Step 4. Resolve: find out what happened to the POSTs that timed out.
 
 It never sends. If the contract isn't there, the case goes back to APPROVED and Renew sends it
 again, as many times as needed until 01:55. What is still uncertain then is left for Sync.
@@ -15,7 +15,7 @@ from renewals.settings import WAIT_BEFORE_CHECKING
 
 async def resolve(
     renewal_case_repository: RenewalCaseRepository,
-    platform: PlatformClient,
+    platform_client: PlatformClient,
 ) -> None:
     """Look at every uncertain case that is due, one at a time, and move it on."""
     renewal_night = business_date(clock.now())
@@ -23,7 +23,9 @@ async def resolve(
         if not renewal_case.can_be_sent(clock.now()):
             return  # it is 01:55: no retry can go out any more
         try:
-            customer_contracts = await platform.get_customer_contracts(renewal_case.customer_id)
+            customer_contracts = await platform_client.get_customer_contracts(
+                renewal_case.customer_id
+            )
         except PlatformError:
             renewal_case.next_check_at = clock.now() + WAIT_BEFORE_CHECKING
             renewal_case_repository.save(renewal_case)

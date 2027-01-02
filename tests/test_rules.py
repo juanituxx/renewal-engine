@@ -8,7 +8,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from renewals.business_time import Deadlines, business_date, madrid
 from renewals.models import RenewalCase, SendAttempt, UnexpectedStatus
 from renewals.repositories import RenewalCaseRepository, connect_to_database
-from renewals.settings import renewal_batch_size_for, renewal_tasks_for
+from renewals.settings import renewal_batch_size_for
 from simulation.renewal_night import approved_case
 
 SOURCE_CONTRACT_END, RENEWAL_CONTRACT_START = date(2027, 3, 31), date(2027, 4, 1)
@@ -45,7 +45,7 @@ def test_the_contracts_sent_fewer_times_go_first(renewal_case_repository):
         renewal_case.send_attempts = [SendAttempt(started_at=MIDNIGHT) for _ in range(times_sent)]
         renewal_case_repository.save(renewal_case)
 
-    batch = renewal_case_repository.get_next_renewal_batch(FEB_28, MIDNIGHT, size=2)
+    batch = renewal_case_repository.get_next_renewal_batch(FEB_28, size=2)
     assert [renewal_case.customer_id for renewal_case in batch] == ["C-0", "C-1"]
 
 
@@ -59,10 +59,10 @@ def test_an_old_copy_cannot_overwrite_a_newer_one(renewal_case_repository, renew
         renewal_case_repository.save(old_copy)
 
 
-def test_the_tasks_and_the_batch_follow_the_rate_limit():
-    sizes = [(renewal_tasks_for(limit), renewal_batch_size_for(limit)) for limit in (1, 2, 4)]
+def test_the_batch_follows_the_rate_limit():
+    sizes = [renewal_batch_size_for(limit) for limit in (1, 2, 4)]
 
-    assert sizes == [(2, 50), (4, 100), (8, 200)]
+    assert sizes == [50, 100, 200]
 
 
 def test_the_renewal_night_of_a_contract_ending_on_31_march():

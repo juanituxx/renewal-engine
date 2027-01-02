@@ -1,14 +1,13 @@
-"""Renew: send once and save the result, with a few tasks sharing each batch.
+"""Renew: send once and save the result, with one task for each contract of the batch.
 
-The number of tasks and the batch size come from settings.py, so these tests still hold if the
-rate limit changes.
+The batch size comes from settings.py, so these tests still hold if the rate limit changes.
 """
 
 from collections import Counter
 from datetime import timedelta
 
 from renewals.enums import RenewalStatus, RenewalStatusReason, SendOutcome
-from renewals.settings import RENEWAL_BATCH_SIZE, RENEWAL_TASKS, REQUESTS_PER_SECOND
+from renewals.settings import RENEWAL_BATCH_SIZE, REQUESTS_PER_SECOND
 from simulation.fake_platform import Fault
 
 # --- What each answer to the POST means ---
@@ -59,7 +58,7 @@ def test_4xx_goes_to_a_person_and_is_not_repeated(night):
     assert night.renewal_case(renewal_case_id).status_reason is RenewalStatusReason.POST_REJECTED
 
 
-def test_429_created_nothing_so_it_is_sent_again_a_minute_later(night):
+def test_429_created_nothing_so_it_goes_straight_back_to_the_queue(night):
     renewal_case_id, *_ = night.add_cases(20)
     night.platform.fail_next_posts("C-1", Fault.THROTTLED)
 
@@ -69,7 +68,7 @@ def test_429_created_nothing_so_it_is_sent_again_a_minute_later(night):
     outcomes = [attempt.outcome for attempt in night.renewal_case(renewal_case_id).send_attempts]
     assert outcomes == [SendOutcome.THROTTLED, SendOutcome.CREATED]
     first, second = night.posts_for("C-1")
-    assert second.started_at - first.ended_at >= timedelta(minutes=1)
+    assert second.started_at - first.ended_at < timedelta(seconds=15)  # in the next batch
 
 
 # --- The renewal batch ---
@@ -110,21 +109,6 @@ def test_each_contract_goes_to_only_one_task(night):
     assert {night.status_of(renewal_case_id) for renewal_case_id in renewal_case_ids} == {
         RenewalStatus.RENEWED
     }
-
-
-def test_never_more_contracts_at_once_than_tasks(night):
-    night.respond_in(seconds=5)
-    night.add_cases(3 * RENEWAL_TASKS)
-
-    night.run_until(2)
-
-    calls = night.platform.calls
-    in_flight = [
-        sum(other.started_at <= call.started_at < other.ended_at for other in calls)
-        for call in calls
-    ]
-    assert max(in_flight) == RENEWAL_TASKS
-    assert {call.made_by for call in calls} == {f"task {n + 1}" for n in range(RENEWAL_TASKS)}
 
 
 def test_a_timeout_only_holds_up_its_own_task(night):

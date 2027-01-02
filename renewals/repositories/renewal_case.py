@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, func, select
 
 from renewals.enums import RenewalStatus
 from renewals.models import RenewalCase, SendAttempt
@@ -48,9 +48,7 @@ class RenewalCaseRepository(BaseRepository):
             )
         )
 
-    def get_next_renewal_batch(
-        self, renewal_night: date, now: datetime, size: int
-    ) -> list[RenewalCase]:
+    def get_next_renewal_batch(self, renewal_night: date, size: int) -> list[RenewalCase]:
         """For Renew: the next approved cases of this renewal night. This is the priority queue.
 
         The ones sent fewer times go first, so a retry never takes the place of a first POST.
@@ -66,7 +64,6 @@ class RenewalCaseRepository(BaseRepository):
             .where(
                 RenewalCase.status == RenewalStatus.APPROVED,
                 RenewalCase.renewal_business_date == renewal_night,
-                or_(RenewalCase.next_check_at.is_(None), RenewalCase.next_check_at <= now),
             )
             .order_by(times_sent)
             .limit(size)

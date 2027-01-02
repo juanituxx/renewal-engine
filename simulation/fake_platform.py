@@ -17,11 +17,12 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from enum import Enum, auto
 
-from renewals.platform.api import Contract, NoClearAnswer, Rejected, Throttled
+from renewals.platform.api import Contract, Rejected, Throttled, TimedOut
 from simulation.fake_clock import FakeClock
 
 VISIBLE_AFTER = timedelta(minutes=1)
 PLATFORM_TIMEOUT = timedelta(seconds=30)
+GATEWAY_ANSWER = timedelta(seconds=0.1)  # a 429 comes almost at once
 LONG_AGO = datetime(2000, 1, 1, tzinfo=UTC)
 
 
@@ -46,10 +47,10 @@ class Call:
 
     method: str
     customer_id: str
-    made_by: str  # the name of the asyncio task: "task 1" to "task 4" are the renewal tasks
+    made_by: str  # the name of the asyncio task: "task 1", "task 2"… are the renewal tasks
     started_at: datetime
     ended_at: datetime | None = None
-    answer: str = "no answer"
+    answer: str = "timeout"
 
 
 class FakePlatform:
@@ -78,7 +79,7 @@ class FakePlatform:
         with self._recorded("GET", customer_id) as call:
             await _wait(self._response_time)
             if customer_id in self.unreachable_for:
-                raise NoClearAnswer("GET timed out")
+                raise TimedOut("GET timed out")
             visible = [
                 contract
                 for contract, created_at in self._contracts[customer_id]
@@ -101,6 +102,7 @@ class FakePlatform:
         fault = faults.pop(0) if faults else None
 
         if fault is Fault.THROTTLED:
+            await _wait(GATEWAY_ANSWER)
             call.answer = "429"
             raise Throttled("429")
         if fault is Fault.REJECTED:
@@ -181,6 +183,6 @@ async def _wait(how_long: timedelta) -> None:
 
 
 async def _time_out() -> None:
-    """The caller waits 30 seconds and gets no answer."""
+    """The Platform gives up after 30 seconds. It would be a 408 or a 504."""
     await _wait(PLATFORM_TIMEOUT)
-    raise NoClearAnswer("the Platform gave up")
+    raise TimedOut("the Platform gave up")

@@ -1,4 +1,4 @@
-"""Resolve: after a POST with no clear answer, wait, look, and send again only what isn't there."""
+"""Resolve: after a POST that timed out, wait, look, and send again only what isn't there."""
 
 from datetime import timedelta
 from itertools import pairwise
@@ -6,7 +6,7 @@ from itertools import pairwise
 import pytest
 
 from renewals.enums import RenewalStatus
-from renewals.settings import RENEWAL_BATCH_SIZE, RENEWAL_TASKS
+from renewals.settings import RENEWAL_BATCH_SIZE
 from simulation.fake_platform import Crash, Fault
 
 # --- After a timeout ---
@@ -127,7 +127,7 @@ def test_01_55_does_not_cut_the_post_in_flight_and_nobody_resends_it(night):
 
 def test_a_crash_with_posts_in_flight_does_not_create_a_duplicate(night):
     night.respond_in(seconds=5)
-    renewal_case_ids = night.add_cases(RENEWAL_TASKS)
+    renewal_case_ids = night.add_cases(4)
     night.platform.fail_next_posts("C-1", Fault.CRASH_AFTER_CREATE)
     with pytest.raises(BaseExceptionGroup) as death:
         night.run_until(2)
@@ -142,4 +142,4 @@ def test_a_crash_with_posts_in_flight_does_not_create_a_duplicate(night):
     assert {night.status_of(renewal_case_id) for renewal_case_id in renewal_case_ids} == {
         RenewalStatus.RENEWED
     }
-    assert night.posts() == [f"C-{n + 1}" for n in range(RENEWAL_TASKS)]
+    assert night.posts() == [f"C-{n + 1}" for n in range(4)]

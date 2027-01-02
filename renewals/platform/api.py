@@ -20,16 +20,16 @@ class PlatformError(Exception):
     """A call that did not succeed."""
 
 
-class NoClearAnswer(PlatformError):
-    """Timeout, dropped connection or 5xx. A POST may still have worked."""
+class TimedOut(PlatformError):
+    """A 408, a 504, or no answer before we hang up. A POST may still have created the contract."""
 
 
 class Rejected(PlatformError):
-    """4xx, except 429. The Platform refused the request, so nothing was created."""
+    """Any other 4xx. The Platform refused the request, so nothing was created."""
 
 
 class Throttled(PlatformError):
-    """429. The Platform did not process the request."""
+    """429. The gateway refused the request, so it never reached the Platform."""
 
 
 class Platform(Protocol):

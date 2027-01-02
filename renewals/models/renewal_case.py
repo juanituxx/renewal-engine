@@ -99,7 +99,7 @@ class RenewalCase(Base):
         self.move_to(RenewalStatus.RENEWED)
 
     def mark_uncertain(self, check_at: datetime) -> None:
-        """There was no clear answer: the contract may exist or not."""
+        """The POST timed out: the contract may exist or not."""
         self._finish_attempt(SendOutcome.UNCERTAIN)
         self.move_to(RenewalStatus.UNCERTAIN)
         self.next_check_at = check_at
@@ -109,11 +109,10 @@ class RenewalCase(Base):
         self._finish_attempt(SendOutcome.REJECTED)
         self.move_to(RenewalStatus.MANUAL_REVIEW, RenewalStatusReason.POST_REJECTED)
 
-    def mark_throttled(self, retry_at: datetime) -> None:
-        """The Platform did not process the POST, so it can be sent again."""
+    def mark_throttled(self) -> None:
+        """The gateway refused the POST: nothing was created, so it can be sent again."""
         self._finish_attempt(SendOutcome.THROTTLED)
         self.move_to(RenewalStatus.APPROVED)
-        self.next_check_at = retry_at
 
     def move_to(
         self, status: RenewalStatus, status_reason: RenewalStatusReason | None = None
