@@ -1,6 +1,6 @@
 # Contract Renewal: Renew and Resolve
 
-Part of a contract renewal engine for an energy supplier. It creates each approved contract **once** on the billing Platform, although sending the same POST twice creates two contracts and about 2% of the POSTs get no answer.
+Part of a contract renewal engine. It creates each approved contract **once** on the billing Platform, although sending the same POST twice creates two contracts and about 2% of the POSTs time out.
 
 This repository has:
 
@@ -32,13 +32,14 @@ It is the one that can hurt a customer. The same POST sent twice gives them two 
 
 ## How it works
 
-**It is a state machine saved in the database that also works as a priority queue, with safe retries.** Renew sends the approved contracts and never repeats a POST with no answer. Resolve looks two minutes later, and puts the contract back in the queue only if nothing was created.
+**It is a state machine saved in the database that also works as a priority queue, with safe retries.** Renew sends the approved contracts and never repeats a POST that timed out. Resolve looks two minutes later, and puts the contract back in the queue only if nothing was created.
 
 ```mermaid
 flowchart LR
-  Q[("THE QUEUE: APPROVED<br/>sent fewer times first")] -- "next 100" --> N["RENEW<br/>4 tasks, POST"]
+  Q[("THE QUEUE: APPROVED<br/>sent fewer times first")] -- "next 100" --> N["RENEW<br/>POST, one task each"]
+  N -- "429: back" --> Q
   N -- "201" --> R["RENEWED"]
-  N -- "no answer" --> U["UNCERTAIN<br/>waits 2 minutes"]
+  N -- "timeout" --> U["UNCERTAIN<br/>waits 2 minutes"]
   U --> S["RESOLVE<br/>looks, GET"]
   S -- "it is there" --> R
   S -- "it isn't: back" --> Q
@@ -55,7 +56,7 @@ One worker repeats the same pass. Of its eight steps, three are built: Recover, 
 | **23:00** | Renew and Resolve start |
 | **01:55** | From here on, no POST leaves |
 | **02:00** | The Platform applies its default tariff to tonight's contracts that have no renewal |
-| **02:00 to 23:00** | Not built: Sync and Discovery, with [a batch in each pass](docs/DESIGN_DETAILS.md#sync-and-discovery-also-work-by-batches) |
+| **02:00 to 23:00** | Not built: Sync and Discovery, [once an hour](docs/DESIGN_DETAILS.md#sync-and-discovery-look-once-an-hour) |
 
 ## What is in the repository
 
@@ -68,7 +69,7 @@ One worker repeats the same pass. Of its eight steps, three are built: Recover, 
 | [renewals/enums/](renewals/enums) | The lists of statuses, reasons and outcomes |
 | [renewals/repositories/](renewals/repositories) | The only code that uses the database. [base.py](renewals/repositories/base.py) connects to it, once for all the repositories, and the priority queue is one of the queries in [renewal_case.py](renewals/repositories/renewal_case.py) |
 | [renewals/platform/](renewals/platform) | The calls to the Platform, their errors, the timeout and the rate limit |
-| [renewals/settings.py](renewals/settings.py) | Every number: calls per second, tasks, batch and waits |
+| [renewals/settings.py](renewals/settings.py) | Every number: calls per second, batch and waits |
 | [renewals/business_time.py](renewals/business_time.py) | The dates and hours of a renewal, in Madrid time |
 | [renewals/clock.py](renewals/clock.py) | The only place that reads the system clock |
 | [simulation/](simulation) and [simulate.py](simulate.py) | The fake Platform, a clock that skips the waiting, and the simulated night |
@@ -97,39 +98,49 @@ Run them from the folder of the repository, with the environment active.
 
 | Command | What it is for | Takes |
 |---|---|---|
-| `pytest` | **Checks** that everything works, with 27 tests | A minute |
-| `python simulate.py --one-batch` | **Shows** one batch from the inside, and what happens to its timeouts | A second |
+| `pytest` | **Checks** that everything works, with 26 tests | A minute |
+| `python simulate.py --one-batch` | **Shows** one batch from the inside, and what happens to its timeouts and its 429 | A second |
 | `python simulate.py` | **Shows** a peak night of 4,000 contracts, pass by pass | About 10 seconds |
-| `python simulate.py --compare` | **Shows** why there are 4 tasks and batches of 100 | A minute |
+| `python simulate.py --compare` | **Shows** the two numbers that we choose: batches of 100, and 2 calls per second | A minute |
 
 The simulation runs the real worker from 23:00 to 02:00. It never says if something is right or wrong: that is what the tests are for.
 
 ### `python simulate.py --one-batch`
 
-**A timeout only stops its own task, and Resolve treats the two kinds of timeout differently.** It draws the 4 tasks side by side, and then follows three contracts. These are two of them:
+**A timeout holds up no other contract, and Resolve treats the two kinds of timeout differently.** It draws the first contracts of the batch, one under another, and then follows four. These are three of them:
 
 ```
 C-2: timeout, but it was created
   23:00:00             saved as APPROVED
   23:00:00             saved as SENDING
-  23:00:00  Renew      POST, 30 s: no answer
+  23:00:00  Renew      POST, 30 s: timeout
   23:00:30             saved as UNCERTAIN
-  23:03:05  Resolve    GET, 2 s: contracts: K-2, K-9002
-  23:03:07             saved as RENEWED
+  23:02:53  Resolve    GET, 2 s: contracts: K-2, K-9002
+  23:02:55             saved as RENEWED
+
+C-5: 429, so nothing was created
+  23:00:00             saved as APPROVED
+  23:00:02             saved as SENDING
+  23:00:02  Renew      POST, 0 s: 429
+  23:00:02             saved as APPROVED
+  23:00:51             saved as SENDING
+  23:00:51  Renew      POST, 2 s: 201, K-9099 created
+  23:00:53             saved as RENEWED
 
 C-21: timeout, and it was not created
   23:00:00             saved as APPROVED
-  23:00:13             saved as SENDING
-  23:00:13  Renew      POST, 30 s: no answer
-  23:00:43             saved as UNCERTAIN
-  23:03:07  Resolve    GET, 2 s: contracts: K-21
-  23:03:09             saved as APPROVED
-  23:03:09             saved as SENDING
-  23:03:09  Renew      POST, 2 s: 201, K-9100 created
-  23:03:11             saved as RENEWED
+  23:00:10             saved as SENDING
+  23:00:10  Renew      POST, 30 s: timeout
+  23:00:40             saved as UNCERTAIN
+  23:02:55  Resolve    GET, 2 s: contracts: K-21
+  23:02:57             saved as APPROVED
+  23:02:57             saved as SENDING
+  23:02:57  Renew      POST, 2 s: 201, K-9100 created
+  23:02:59             saved as RENEWED
 ```
 
 - **C-2** had been created and only the answer was lost. Resolve finds it, and it isn't sent again.
+- **C-5** got a 429 from the gateway. Nothing was created, so it goes straight back to the queue and leaves in the next batch.
 - **C-21** was never created. Resolve only sees the old contract, `K-21`, so Renew sends it again.
 
 ### `python simulate.py`
@@ -139,56 +150,56 @@ C-21: timeout, and it was not created
 ```
                           Resolve                     Renew
   Pass  Starts    Lasts   checks  found  to retry     batch  renewed  timeouts
-     1  23:00:00   90 s        0      0         0       100       96         4
-     2  23:01:30   84 s        0      0         0       100       97         3
-     3  23:02:54   73 s        2      0         2       100       98         2
-     4  23:04:07   78 s        2      2         0       100       98         2
-     5  23:05:25   90 s        3      2         1       100       97         3
+     1  23:00:00   74 s        0      0         0       100       96         4
+     2  23:01:14   77 s        0      0         0       100       97         3
+     3  23:02:31   66 s        0      0         0       100       98         2
+     4  23:03:37   75 s        4      2         2       100       98         2
+     5  23:04:52   80 s        3      2         1       100       97         3
      …
-Last POST at 23:50:14. At 02:00:
+Last POST at 23:45:15. At 02:00:
   RENEWED        4000
 
-Contracts whose first POST got no answer: 79
+Contracts whose first POST timed out: 79
    36 sent once
    43 sent again, after Resolve had looked and not found them
     0 duplicates
-Longest wait from a timeout to its check: 214 s
+Longest wait from a timeout to its check: 198 s
 ```
 
 **Why 79 timeouts, and not 80.** Each contract has a 2% chance of a timeout, so 80 is the average and not a fixed number. With `--seed 1`, the default, it is 79 and always the same ones. Other seeds give more or fewer.
 
 ### `python simulate.py --compare`
 
-**Where the 100 and the 4 come from.** The same night, changing one thing at a time:
+**The two numbers that we choose: the batch and the calls per second.** The same night, changing one of them:
 
 ```
 The same night, 4000 contracts, 2 s per call
-First with 4 tasks, then with batches of 100
 
   Batch size  Last POST  Not sent  Longest wait from a timeout to its check
-          20   00:08:46         0       160 s
-         100   23:50:14         0       214 s
-         400   23:46:33         0       394 s
-        4000   23:45:36         0      2524 s
+          20   00:08:36         0       160 s
+         100   23:45:15         0       198 s
+         400   23:38:17         0       358 s
+        4000   23:36:30         0      1978 s
 
-       Tasks  Last POST  Not sent
-           1   01:54:12         0
-           2   00:29:48         0
-           4   23:50:14         0
-           8   23:45:15         0
+  Calls per second  Batch  Last POST  Not sent
+                 1     50   00:18:42         0
+                 2    100   23:45:15         0
+                 3    150   23:30:33         0
+                 4    200   23:25:23         0
 ```
 
-Small batches finish later, and large ones leave the doubts open for longer. One task leaves no time to spare. Eight save five minutes, but put more POSTs at risk at once.
+- **The batch decides how often the worker stops to look at the timeouts.** Small batches finish later, because each one waits for its last contract. Large ones leave the doubts open for longer. On a normal night all at once would also fit, but not with [the Platform down for an hour](docs/DESIGN_DETAILS.md#why-batches-of-100): that is why it is 100.
+- **The calls per second are our own limit.** With 4, the night ends 20 minutes earlier and the rest of the company has only 1 left. With 1 it still fits. The batch follows them, so that it always lasts about 50 seconds.
 
 ### Other numbers
 
 | Option | What it changes | Example |
 |---|---|---|
-| `--calls-per-second 4` | Our share of the rate limit. The tasks and the batch follow it: 8 and 200 | Last POST at 23:28 |
-| `--contracts 8000` | The volume | Last POST at 00:40 |
-| `--response-time 4` | How long each call takes, in seconds | Last POST at 00:25 |
-| `--renewal-tasks`, `--batch-size` | The tasks and the batch, by hand | |
-| `--seed 2` | Which contracts get no answer | 93 timeouts |
+| `--calls-per-second 4` | Our limit. The batch follows it: 200 | Last POST at 23:25 |
+| `--contracts 8000` | The volume | Last POST at 00:29 |
+| `--response-time 4` | How long each call takes, in seconds | Last POST at 23:48 |
+| `--batch-size 20` | The batch, by hand | Last POST at 00:09 |
+| `--seed 2` | Which contracts time out | 93 timeouts |
 
 ## How the simulation is made
 
@@ -207,17 +218,17 @@ flowchart LR
 - **The fake Platform,** in [fake_platform.py](simulation/fake_platform.py). A class with the two calls that we need, GET and POST, and no HTTP. It does what the brief says: two POSTs create two contracts, a new one takes a minute to appear, and a POST can time out with or without creating it. A test chooses what goes wrong: `fail_next_posts("C-1", Fault.TIMEOUT_CREATED)`.
 - **The fake clock,** in [fake_clock.py](simulation/fake_clock.py). The code asks for the time in a single place, `clock.now()`, and the simulation replaces it while the night runs. When every task is waiting, asyncio would sleep until the next timer. Here, the clock jumps straight to that moment instead. So three hours take seconds, and the result is always the same.
 - **The repository is the real one, with SQLite.** The simulation saves the cases already approved, because the steps before Renew aren't built.
-- **The rate limit is not simulated.** [rate_limit.py](renewals/platform/rate_limit.py) is the code that would run in production, although the company would probably have a gateway for all its calls to the Platform. It gives out one turn every half second, and each call waits for its own.
+- **The rate limit is not simulated.** [rate_limit.py](renewals/platform/rate_limit.py) is the code that would run in production. It is our own limit, and the gateway of the company has another one for everybody. It gives out one turn every half second, and each call waits for its own.
 
 ## The tests
 
-`pytest` runs 27 tests in about a minute. They use the real worker and database code, with the fake Platform and the fake clock.
+`pytest` runs 26 tests in about a minute. They use the real worker and database code, with the fake Platform and the fake clock.
 
 | File | Tests | What it checks |
 |---|---|---|
-| [test_renew.py](tests/test_renew.py) | 13 | What each answer to a POST means, the batch, the 4 tasks, the rate limit and the hours |
+| [test_renew.py](tests/test_renew.py) | 12 | What each answer to a POST means, the batch, the rate limit and the hours |
 | [test_resolve.py](tests/test_resolve.py) | 9 | After a timeout or a crash: wait, look, and send again only what isn't there |
-| [test_rules.py](tests/test_rules.py) | 5 | The rules that are easier to see alone: status changes, priority, sizes and dates |
+| [test_rules.py](tests/test_rules.py) | 5 | The rules that are easier to see alone: status changes, priority, the batch size and dates |
 
 **When something goes wrong,** these are the ones to read first:
 
@@ -247,14 +258,11 @@ They are constants in [settings.py](renewals/settings.py), each with its reason.
 
 | Setting | Value | What it is |
 |---|---|---|
-| `REQUESTS_PER_SECOND` | 2 | Our share of the Platform's rate limit. An assumption |
-| `SECONDS_PER_CALL` | 2 | How long a call takes. An assumption, to be measured |
-| `BATCH_SECONDS` | 50 | How long we want a batch to last |
-| `RENEWAL_TASKS` | 4 | Worked out: 2 calls per second × 2 seconds |
+| `REQUESTS_PER_SECOND` | 2 | Our own limit. The Platform's 5 are shared with the whole company |
+| `BATCH_SECONDS` | 50 | How long Renew sends before the worker stops to look at the timeouts: [why](docs/DESIGN_DETAILS.md#why-batches-of-100) |
 | `RENEWAL_BATCH_SIZE` | 100 | Worked out: 2 calls per second × 50 seconds |
-| `ANSWER_TIMEOUT` | 35 s | When we hang up. The Platform gives up after 30, we assume |
+| `ANSWER_TIMEOUT` | 35 s | When we hang up. We assume that the Platform gives up after 30, with a 408 or a 504 |
 | `WAIT_BEFORE_CHECKING` | 2 min | From a timeout until Resolve looks |
-| `WAIT_AFTER_429` | 1 min | From a 429 until that contract can be sent again |
 | `RENEWAL_STARTS`, `SUBMISSION_DEADLINE` | 23:00, 01:55 | When Renew and Resolve work |
 
 ## What it covers, and what it doesn't
@@ -263,13 +271,14 @@ They are constants in [settings.py](renewals/settings.py), each with its reason.
 
 - The customer wants to go on, and only we renew them before 02:00.
 - A contract that isn't visible a minute after the timeout was never created.
-- 2 of the Platform's 5 calls per second are reserved for us.
+- Only a timeout leaves us in doubt: a 408, a 504, or no answer in 35 seconds. It is the only failure that the brief mentions.
+- The Platform's 5 calls per second are shared through a gateway, and nobody guarantees us any. We stop at 2.
 
-What they cover is a POST with no answer, a 429, a rejected POST and a crash.
+What they cover is a POST that times out, a 429, a rejected POST and a crash.
 
 **Not built or tested:**
 
-- **Discovery, Update recommendations, Close, Sync and Notify.** They are designed, and each file says what the step would do. Without Close and Sync, a contract that isn't sent by 01:55 stays `APPROVED`, one still in doubt stays `UNCERTAIN`, and [a rejected one](docs/DESIGN_DETAILS.md#a-post-that-the-platform-refuses) stays in `MANUAL_REVIEW`.
+- **Discovery, Update recommendations, Close, Sync and Notify.** They are designed, and each file says what the step would do. Without Close and Sync, a contract that isn't sent by 01:55 stays `APPROVED`, and one still in doubt stays `UNCERTAIN`. [A rejected one](docs/DESIGN_DETAILS.md#a-post-that-the-platform-refuses) stays in `MANUAL_REVIEW` in any case.
 - **The HTTP calls to the real Platform.** [api.py](renewals/platform/api.py) says which two calls we need and how they can fail. Only the fake Platform implements them.
 - **Pricing's API and UI,** to approve the tariffs. Contracts start already approved.
 - **Protections for when an assumption is false,** such as cancellations or contracts that appear hours later. [ALTERNATIVES.md](docs/ALTERNATIVES.md) explains them.
@@ -278,7 +287,7 @@ What they cover is a POST with no answer, a 429, a rejected POST and a crash.
 ## What I'd do next
 
 1. **Confirm the assumptions before going forward.** With the Platform: whether it can still create the contract after a POST times out. With the business: whether a customer can cancel, or be renewed by somebody else, before our night.
-2. **Agree with the other teams how our 2 calls per second are reserved.** [Two other ways of sharing them](docs/ALTERNATIVES.md#three-ways-to-share-the-limit) would also work: by day we would look less often, and with no guarantee at all Renew would adapt its rate.
+2. **Ask for 2 calls per second reserved for us in the gateway.** Today nobody guarantees them, so we can't promise that a peak fits. If that isn't possible and there are many 429s, [Renew would adapt its rate](docs/ALTERNATIVES.md#if-there-are-many-429s-adapt-the-rate).
 3. **Write the HTTP client for the real Platform, and its configuration,** with the two calls in [api.py](renewals/platform/api.py). It has to tell a rejected contract from a 401 or a 403, which would affect the whole night.
 4. **Build the rest of the steps,** starting with Sync, so that every customer's tariff is known.
 5. **Connect Postgres, when the application starts.** Its address would come from an environment variable, because it has a password. It also needs the driver, the migrations and a test with it.
@@ -300,11 +309,13 @@ With the design clear, I used Claude to write almost everything: the code, the t
 **What I changed:**
 
 - **The wait after a timeout.** Claude's first version waited five minutes before checking again. I cut it to two: the brief says a new contract can take up to a minute to appear, and one more minute is enough margin.
-- **What a 429 does.** It stopped the whole batch, but the next one started at once, so it only lost time. Now only that contract waits a minute, and the rest go on.
-- **Fixed numbers.** The batch size and the number of tasks were written by hand. Now they are worked out from our calls per second, so if our share of the limit changes, we only change one number.
+- **What a 429 does.** First it stopped the whole batch, and then that contract waited a minute. But the gateway would have refused any other contract at that moment, so the wait gained nothing. Now it goes straight back to the queue, and the rest go on.
+- **What leaves us in doubt.** Claude treated any 5xx like a timeout. The brief only mentions timeouts, so now only a timeout leaves a contract `UNCERTAIN`: a 408, a 504, or no answer.
+- **The tasks of a batch.** Four tasks shared it, so slow calls kept all of them busy and part of our limit was lost. Now each contract has its own task, and the rate limit spaces them out.
+- **Fixed numbers.** The batch size was written by hand. Now it is worked out from our calls per second, so there is only one number to change.
 - **Test needs in production code.** The steps received the clock as a parameter, only so that the tests could use a fake one. Now they ask for the time in one place, and the simulation replaces it from outside.
 - **The database connection.** Each repository opened its own. The real application will have more than one repository, so now they share it.
-- **When the steps run.** In the design, Sync and Discovery looked only once an hour. But 2 calls per second are reserved for us, and Renew and Resolve have the night to themselves, so a more complex schedule made no sense. Now they work in every pass, from 02:00 to 23:00, in batches like Renew's.
+- **When the steps run.** For a while, Sync and Discovery looked in every pass, because I assumed that 2 calls per second were reserved for us. But the limit belongs to the whole company, so now they look once an hour and leave the rest to the others.
 - **Project organization.** The data models were all together, and the statuses were mixed with them. Now each model has its own file, the statuses and reasons have their own folder, and each thing has the same name everywhere. The renewal case also shows all the columns of the design, even the ones that only the steps not built would fill.
 
 **How I reviewed it:** I read all the code line by line, ran it and tested it. Most of the changes above came from that.
