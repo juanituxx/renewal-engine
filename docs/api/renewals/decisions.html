@@ -52,7 +52,7 @@
                         <div class="docstring"><p>What to do with a case, given the contracts the Platform shows for its customer.</p>
 
 <p>It assumes that only we create renewals before 02:00, and that a contract that isn't visible a
-minute after the timeout was never created. docs/ALTERNATIVES.md says what changes otherwise.</p>
+minute after a timeout or a 5xx was never created. docs/ALTERNATIVES.md says what changes otherwise.</p>
 </div>
 
                         <input id="mod-decisions-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
@@ -62,7 +62,7 @@ minute after the timeout was never created. docs/ALTERNATIVES.md says what chang
                         <div class="pdoc-code codehilite"><pre><span></span><span id="L-1"><a href="#L-1"><span class="linenos"> 1</span></a><span class="sd">"""What to do with a case, given the contracts the Platform shows for its customer.</span>
 </span><span id="L-2"><a href="#L-2"><span class="linenos"> 2</span></a>
 </span><span id="L-3"><a href="#L-3"><span class="linenos"> 3</span></a><span class="sd">It assumes that only we create renewals before 02:00, and that a contract that isn't visible a</span>
-</span><span id="L-4"><a href="#L-4"><span class="linenos"> 4</span></a><span class="sd">minute after the timeout was never created. docs/ALTERNATIVES.md says what changes otherwise.</span>
+</span><span id="L-4"><a href="#L-4"><span class="linenos"> 4</span></a><span class="sd">minute after a timeout or a 5xx was never created. docs/ALTERNATIVES.md says what changes otherwise.</span>
 </span><span id="L-5"><a href="#L-5"><span class="linenos"> 5</span></a><span class="sd">"""</span>
 </span><span id="L-6"><a href="#L-6"><span class="linenos"> 6</span></a>
 </span><span id="L-7"><a href="#L-7"><span class="linenos"> 7</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">renewals.enums</span><span class="w"> </span><span class="kn">import</span> <span class="n">RenewalStatus</span>

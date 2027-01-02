@@ -61,7 +61,7 @@
 
             </li>
             <li>
-                    <a class="class" href="#TimedOut">TimedOut</a>
+                    <a class="class" href="#NoClearAnswer">NoClearAnswer</a>
                             <ul class="memberlist">
                 </ul>
 
@@ -138,8 +138,8 @@
 </span><span id="L-20"><a href="#L-20"><span class="linenos">20</span></a><span class="w">    </span><span class="sd">"""A call that did not succeed."""</span>
 </span><span id="L-21"><a href="#L-21"><span class="linenos">21</span></a>
 </span><span id="L-22"><a href="#L-22"><span class="linenos">22</span></a>
-</span><span id="L-23"><a href="#L-23"><span class="linenos">23</span></a><span class="k">class</span><span class="w"> </span><span class="nc">TimedOut</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
-</span><span id="L-24"><a href="#L-24"><span class="linenos">24</span></a><span class="w">    </span><span class="sd">"""A 408, a 504, or no answer before we hang up. A POST may still have created the contract."""</span>
+</span><span id="L-23"><a href="#L-23"><span class="linenos">23</span></a><span class="k">class</span><span class="w"> </span><span class="nc">NoClearAnswer</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
+</span><span id="L-24"><a href="#L-24"><span class="linenos">24</span></a><span class="w">    </span><span class="sd">"""A 408, any 5xx, or nothing before we hang up. A POST may have created the contract."""</span>
 </span><span id="L-25"><a href="#L-25"><span class="linenos">25</span></a>
 </span><span id="L-26"><a href="#L-26"><span class="linenos">26</span></a>
 </span><span id="L-27"><a href="#L-27"><span class="linenos">27</span></a><span class="k">class</span><span class="w"> </span><span class="nc">Rejected</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
@@ -281,23 +281,23 @@
 
 
                 </section>
-                <section id="TimedOut">
-                            <input id="TimedOut-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
+                <section id="NoClearAnswer">
+                            <input id="NoClearAnswer-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
 <div class="attr class">
             
     <span class="def">class</span>
-    <span class="name">TimedOut</span><wbr>(<span class="base"><a href="#PlatformError">PlatformError</a></span>):
+    <span class="name">NoClearAnswer</span><wbr>(<span class="base"><a href="#PlatformError">PlatformError</a></span>):
 
-                <label class="view-source-button" for="TimedOut-view-source"><span>View Source</span></label>
+                <label class="view-source-button" for="NoClearAnswer-view-source"><span>View Source</span></label>
 
     </div>
-    <a class="headerlink" href="#TimedOut"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="TimedOut-24"><a href="#TimedOut-24"><span class="linenos">24</span></a><span class="k">class</span><span class="w"> </span><span class="nc">TimedOut</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
-</span><span id="TimedOut-25"><a href="#TimedOut-25"><span class="linenos">25</span></a><span class="w">    </span><span class="sd">"""A 408, a 504, or no answer before we hang up. A POST may still have created the contract."""</span>
+    <a class="headerlink" href="#NoClearAnswer"></a>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="NoClearAnswer-24"><a href="#NoClearAnswer-24"><span class="linenos">24</span></a><span class="k">class</span><span class="w"> </span><span class="nc">NoClearAnswer</span><span class="p">(</span><span class="n">PlatformError</span><span class="p">):</span>
+</span><span id="NoClearAnswer-25"><a href="#NoClearAnswer-25"><span class="linenos">25</span></a><span class="w">    </span><span class="sd">"""A 408, any 5xx, or nothing before we hang up. A POST may have created the contract."""</span>
 </span></pre></div>
 
 
-            <div class="docstring"><p>A 408, a 504, or no answer before we hang up. A POST may still have created the contract.</p>
+            <div class="docstring"><p>A 408, any 5xx, or nothing before we hang up. A POST may have created the contract.</p>
 </div>
 
 

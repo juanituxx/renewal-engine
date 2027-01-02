@@ -384,7 +384,7 @@ for example, any mapped columns or relationships.</p>
 </span><span id="RenewalCase-100"><a href="#RenewalCase-100"><span class="linenos">100</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">move_to</span><span class="p">(</span><span class="n">RenewalStatus</span><span class="o">.</span><span class="n">RENEWED</span><span class="p">)</span>
 </span><span id="RenewalCase-101"><a href="#RenewalCase-101"><span class="linenos">101</span></a>
 </span><span id="RenewalCase-102"><a href="#RenewalCase-102"><span class="linenos">102</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">mark_uncertain</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">check_at</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="RenewalCase-103"><a href="#RenewalCase-103"><span class="linenos">103</span></a><span class="w">        </span><span class="sd">"""The POST timed out: the contract may exist or not."""</span>
+</span><span id="RenewalCase-103"><a href="#RenewalCase-103"><span class="linenos">103</span></a><span class="w">        </span><span class="sd">"""The POST got no clear answer: the contract may exist or not."""</span>
 </span><span id="RenewalCase-104"><a href="#RenewalCase-104"><span class="linenos">104</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_finish_attempt</span><span class="p">(</span><span class="n">SendOutcome</span><span class="o">.</span><span class="n">UNCERTAIN</span><span class="p">)</span>
 </span><span id="RenewalCase-105"><a href="#RenewalCase-105"><span class="linenos">105</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">move_to</span><span class="p">(</span><span class="n">RenewalStatus</span><span class="o">.</span><span class="n">UNCERTAIN</span><span class="p">)</span>
 </span><span id="RenewalCase-106"><a href="#RenewalCase-106"><span class="linenos">106</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">next_check_at</span> <span class="o">=</span> <span class="n">check_at</span>
@@ -792,14 +792,14 @@ for example, any mapped columns or relationships.</p>
     </div>
     <a class="headerlink" href="#RenewalCase.mark_uncertain"></a>
             <div class="pdoc-code codehilite"><pre><span></span><span id="RenewalCase.mark_uncertain-102"><a href="#RenewalCase.mark_uncertain-102"><span class="linenos">102</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">mark_uncertain</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">check_at</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="RenewalCase.mark_uncertain-103"><a href="#RenewalCase.mark_uncertain-103"><span class="linenos">103</span></a><span class="w">        </span><span class="sd">"""The POST timed out: the contract may exist or not."""</span>
+</span><span id="RenewalCase.mark_uncertain-103"><a href="#RenewalCase.mark_uncertain-103"><span class="linenos">103</span></a><span class="w">        </span><span class="sd">"""The POST got no clear answer: the contract may exist or not."""</span>
 </span><span id="RenewalCase.mark_uncertain-104"><a href="#RenewalCase.mark_uncertain-104"><span class="linenos">104</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_finish_attempt</span><span class="p">(</span><span class="n">SendOutcome</span><span class="o">.</span><span class="n">UNCERTAIN</span><span class="p">)</span>
 </span><span id="RenewalCase.mark_uncertain-105"><a href="#RenewalCase.mark_uncertain-105"><span class="linenos">105</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">move_to</span><span class="p">(</span><span class="n">RenewalStatus</span><span class="o">.</span><span class="n">UNCERTAIN</span><span class="p">)</span>
 </span><span id="RenewalCase.mark_uncertain-106"><a href="#RenewalCase.mark_uncertain-106"><span class="linenos">106</span></a>        <span class="bp">self</span><span class="o">.</span><span class="n">next_check_at</span> <span class="o">=</span> <span class="n">check_at</span>
 </span></pre></div>
 
 
-            <div class="docstring"><p>The POST timed out: the contract may exist or not.</p>
+            <div class="docstring"><p>The POST got no clear answer: the contract may exist or not.</p>
 </div>
 
 

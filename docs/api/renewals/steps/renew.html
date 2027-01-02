@@ -55,11 +55,11 @@
 about a contract, its case is not APPROVED, so it isn't here.</p>
 
 <pre><code>renewal night   every contract due tonight, up to 4,000
-renewal batch   the next 100. After each batch we stop, so that Resolve can look at the timeouts
+renewal batch   the next 100. After each batch we stop, so that Resolve can look
 renewal tasks   one for each contract of the batch. The rate limit spaces them out
 </code></pre>
 
-<p>A POST that times out is left UNCERTAIN, and Resolve finds out what happened to it.</p>
+<p>A POST with no clear answer is left UNCERTAIN, and Resolve finds out what happened to it.</p>
 </div>
 
                         <input id="mod-renew-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
@@ -72,10 +72,10 @@ renewal tasks   one for each contract of the batch. The rate limit spaces them o
 </span><span id="L-4"><a href="#L-4"><span class="linenos"> 4</span></a><span class="sd">about a contract, its case is not APPROVED, so it isn't here.</span>
 </span><span id="L-5"><a href="#L-5"><span class="linenos"> 5</span></a>
 </span><span id="L-6"><a href="#L-6"><span class="linenos"> 6</span></a><span class="sd">    renewal night   every contract due tonight, up to 4,000</span>
-</span><span id="L-7"><a href="#L-7"><span class="linenos"> 7</span></a><span class="sd">    renewal batch   the next 100. After each batch we stop, so that Resolve can look at the timeouts</span>
+</span><span id="L-7"><a href="#L-7"><span class="linenos"> 7</span></a><span class="sd">    renewal batch   the next 100. After each batch we stop, so that Resolve can look</span>
 </span><span id="L-8"><a href="#L-8"><span class="linenos"> 8</span></a><span class="sd">    renewal tasks   one for each contract of the batch. The rate limit spaces them out</span>
 </span><span id="L-9"><a href="#L-9"><span class="linenos"> 9</span></a>
-</span><span id="L-10"><a href="#L-10"><span class="linenos">10</span></a><span class="sd">A POST that times out is left UNCERTAIN, and Resolve finds out what happened to it.</span>
+</span><span id="L-10"><a href="#L-10"><span class="linenos">10</span></a><span class="sd">A POST with no clear answer is left UNCERTAIN, and Resolve finds out what happened to it.</span>
 </span><span id="L-11"><a href="#L-11"><span class="linenos">11</span></a><span class="sd">"""</span>
 </span><span id="L-12"><a href="#L-12"><span class="linenos">12</span></a>
 </span><span id="L-13"><a href="#L-13"><span class="linenos">13</span></a><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
@@ -83,7 +83,7 @@ renewal tasks   one for each contract of the batch. The rate limit spaces them o
 </span><span id="L-15"><a href="#L-15"><span class="linenos">15</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">renewals</span><span class="w"> </span><span class="kn">import</span> <span class="n">clock</span>
 </span><span id="L-16"><a href="#L-16"><span class="linenos">16</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">renewals.business_time</span><span class="w"> </span><span class="kn">import</span> <span class="n">business_date</span>
 </span><span id="L-17"><a href="#L-17"><span class="linenos">17</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">renewals.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">RenewalCase</span>
-</span><span id="L-18"><a href="#L-18"><span class="linenos">18</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">renewals.platform.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">Rejected</span><span class="p">,</span> <span class="n">Throttled</span><span class="p">,</span> <span class="n">TimedOut</span>
+</span><span id="L-18"><a href="#L-18"><span class="linenos">18</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">renewals.platform.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoClearAnswer</span><span class="p">,</span> <span class="n">Rejected</span><span class="p">,</span> <span class="n">Throttled</span>
 </span><span id="L-19"><a href="#L-19"><span class="linenos">19</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">renewals.platform.client</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlatformClient</span>
 </span><span id="L-20"><a href="#L-20"><span class="linenos">20</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">renewals.repositories</span><span class="w"> </span><span class="kn">import</span> <span class="n">RenewalCaseRepository</span>
 </span><span id="L-21"><a href="#L-21"><span class="linenos">21</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">renewals.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">WAIT_BEFORE_CHECKING</span>
@@ -143,7 +143,7 @@ renewal tasks   one for each contract of the batch. The rate limit spaces them o
 </span><span id="L-75"><a href="#L-75"><span class="linenos">75</span></a>            <span class="n">renewal_case</span><span class="o">.</span><span class="n">approved_tariff</span><span class="p">,</span>
 </span><span id="L-76"><a href="#L-76"><span class="linenos">76</span></a>            <span class="n">renewal_case</span><span class="o">.</span><span class="n">deadlines</span><span class="o">.</span><span class="n">renewal_contract_start_date</span><span class="p">,</span>
 </span><span id="L-77"><a href="#L-77"><span class="linenos">77</span></a>        <span class="p">)</span>
-</span><span id="L-78"><a href="#L-78"><span class="linenos">78</span></a>    <span class="k">except</span> <span class="n">TimedOut</span><span class="p">:</span>
+</span><span id="L-78"><a href="#L-78"><span class="linenos">78</span></a>    <span class="k">except</span> <span class="n">NoClearAnswer</span><span class="p">:</span>
 </span><span id="L-79"><a href="#L-79"><span class="linenos">79</span></a>        <span class="n">renewal_case</span><span class="o">.</span><span class="n">mark_uncertain</span><span class="p">(</span><span class="n">check_at</span><span class="o">=</span><span class="n">clock</span><span class="o">.</span><span class="n">now</span><span class="p">()</span> <span class="o">+</span> <span class="n">WAIT_BEFORE_CHECKING</span><span class="p">)</span>
 </span><span id="L-80"><a href="#L-80"><span class="linenos">80</span></a>    <span class="k">except</span> <span class="n">Rejected</span><span class="p">:</span>
 </span><span id="L-81"><a href="#L-81"><span class="linenos">81</span></a>        <span class="n">renewal_case</span><span class="o">.</span><span class="n">mark_rejected</span><span class="p">()</span>
