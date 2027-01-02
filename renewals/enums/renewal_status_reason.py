@@ -13,10 +13,10 @@ class RenewalStatusReason(StrEnum):
     NO_TARIFF = "NO_TARIFF"  # there was nothing to approve
     NOT_APPROVED = "NOT_APPROVED"  # Pricing didn't approve it by 01:55
     NOT_SENT = "NOT_SENT"  # approved, but there was no time to send it, or to send it again
-    DEFAULT_APPLIED = "DEFAULT_APPLIED"  # our last POST got no answer and created nothing
+    DEFAULT_APPLIED = "DEFAULT_APPLIED"  # our last POST timed out and created nothing
 
     # MANUAL_REVIEW
-    POST_REJECTED = "POST_REJECTED"  # a 4xx. The case keeps it if it ends as EXPIRED
+    POST_REJECTED = "POST_REJECTED"  # the Platform refused it. The case stays here
     NO_FOLLOW_ON = "NO_FOLLOW_ON"  # no new contract by 08:00: the Platform's job failed
 
     # MANUAL_REVIEW, but only if one of our assumptions is wrong

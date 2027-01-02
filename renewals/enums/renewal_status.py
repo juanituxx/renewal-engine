@@ -17,5 +17,5 @@ class RenewalStatus(StrEnum):
     RENEWED = "RENEWED"  # the renewal contract exists
     NOTIFIED = "NOTIFIED"  # and the customer has been told
     EXPIRED = "EXPIRED"  # our tariff was not applied
-    MANUAL_REVIEW = "MANUAL_REVIEW"  # a person has to look
+    MANUAL_REVIEW = "MANUAL_REVIEW"  # a person has to look: no step moves it on
     CANCELLED = "CANCELLED"  # only if customers can cancel, and we assume that they can't
